@@ -2,6 +2,7 @@ import { POPUP_RESULT, POPUP_TYPE, Popup } from '../../../popup.js';
 import { getCurrentLocale } from '../../../i18n.js';
 import { saveSettings as saveSillyTavernSettings } from '../../../../script.js';
 import { ENGLISH_UI } from './i18n/en.js';
+import { getMapUiDictionary, formatMapUiTemplate } from './i18n/ui.mjs';
 import { auditMapFacts, buildSourceFactContract } from './map-fact-audit.mjs';
 import { readNotebookIndex, writeNotebookIndex, readNotebookSnapshot, writeNotebookSnapshot,
     backupLegacyNotebooks, readNotebookBackup } from './map-notebook-storage.mjs';
@@ -11,7 +12,7 @@ import { readNotebookIndex, writeNotebookIndex, readNotebookSnapshot, writeNoteb
  * Universal enchanted parchment map for roleplay scenes.
  *
  * - Spell flavor remains English.
- * - UI follows SillyTavern locale; Korean remains the original UI and other locales fall back to English.
+ * - UI follows SillyTavern locale; Korean, English, Japanese, Simplified/Traditional Chinese and Spanish are supported, with English fallback.
  * - Map state is stored per chat and backed up to a character-shared notebook for cross-device continuity.
  * - RP reflection uses SillyTavern extension prompt injection, not the input box.
  */
@@ -26,7 +27,7 @@ const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
 const DEBUG_LOG_LIMIT = 40;
 const memoryDebugLogs = [];
-const EXTENSION_VERSION = '3.2.12';
+const EXTENSION_VERSION = '3.2.13';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -514,24 +515,24 @@ function getMapNarrativeLanguage() {
 function localizeMapUiText(input) {
     if (isKoreanMapLocale() || typeof input !== 'string' || !/[가-힣]/u.test(input)) return input;
     const plain = input.trim();
-    let translated = ENGLISH_UI[plain];
+    let translated = getMapUiDictionary(getCurrentLocale(), ENGLISH_UI)[plain] || ENGLISH_UI[plain];
     if (!translated) {
         let match = plain.match(/^신뢰도\s+(.+)$/u);
-        if (match) translated = 'Confidence: ' + localizeMapUiText(match[1]);
+        if (match) translated = mapUiFormat('confidence', localizeMapUiText(match[1]));
         match = plain.match(/^마지막 확인\s+(.+)$/u);
-        if (match) translated = 'Last checked ' + match[1];
+        if (match) translated = mapUiFormat('lastChecked', match[1]);
         match = plain.match(/^(\d+)개의 발견이 현재 지도에 표시됩니다\.$/u);
-        if (match) translated = match[1] + ' discoveries are shown on the map.';
+        if (match) translated = mapUiFormat('discoveries', match[1]);
         match = plain.match(/^(.+)\s+목록으로 돌아가기$/u);
-        if (match) translated = 'Back to ' + localizeMapUiText(match[1]) + ' list';
+        if (match) translated = mapUiFormat('backList', localizeMapUiText(match[1]));
         match = plain.match(/^👣\s*(.+)의 현재 상태$/u);
-        if (match) translated = '👣 Current status: ' + match[1];
+        if (match) translated = mapUiFormat('currentStatus', match[1]);
         match = plain.match(/^(\d+)개$/u);
-        if (match) translated = match[1] + ' items';
+        if (match) translated = mapUiFormat('count', match[1]);
         match = plain.match(/^📍\s*(.+)\s+전체$/u);
-        if (match) translated = '📍 Entire location: ' + match[1];
+        if (match) translated = mapUiFormat('entireLocation', match[1]);
         match = plain.match(/^(\d+)개\s*·$/u);
-        if (match) translated = match[1] + ' items ·';
+        if (match) translated = mapUiFormat('countDot', match[1]);
     }
     if (!translated) {
         // Dynamic toast messages are assembled from smaller, user-facing labels.
@@ -541,9 +542,13 @@ function localizeMapUiText(input) {
             if (out !== input) return out;
         }
         const failure = plain.match(/^지도 생성 실패:\s*(.*)$/u);
-        if (failure) translated = 'Map generation failed: ' + localizeMapUiText(failure[1]);
+        if (failure) translated = mapUiFormat('failure', localizeMapUiText(failure[1]));
     }
     return translated ? input.replace(plain, translated) : input;
+}
+
+function mapUiFormat(key, ...values) {
+    return formatMapUiTemplate(getCurrentLocale() || 'ko', key, ...values);
 }
 
 const MAP_UI_TEXT_EXCLUSIONS = 'script, style, pre, code, [data-mma-no-translate], .mma-place-card .mma-place-header strong, .mma-world-summary, .mma-region, .mma-person-signal-summary, .mma-node-label, .mma-footstep em';
@@ -2712,8 +2717,9 @@ function discoveryHasDirectRoleplayAnchor(anchors = []) {
 
 function getDiscoveryEvidenceLabel(value) {
     const level = normalizeDiscoveryEvidence(value);
-    if (!isKoreanMapLocale()) return { confirmed: '✅ Observed in RP', inferred: '🧩 Inferred', rumor: '🗣️ Rumor' }[level];
-    return { confirmed: '✅ RP에서 확인', inferred: '🧩 추정', rumor: '🗣️ 소문' }[level];
+    const labels = { confirmed: ['✅', 'RP에서 확인'], inferred: ['🧩', '추정'], rumor: ['🗣️', '소문'] };
+    const [icon, label] = labels[level];
+    return icon + ' ' + localizeMapUiText(label);
 }
 
 function normalizeDiscoveryCategory(value) {
@@ -4628,6 +4634,7 @@ function renderRecommendationPanel(activeTab = 'place') {
     const categories = isKoreanMapLocale()
         ? ['맛집', '데이트 명소', '요즘 핫플레이스', '산책 코스']
         : ['Restaurants', 'Date spots', 'Trending places', 'Walking routes'];
+    const categoryLabels = ['맛집', '데이트 명소', '요즘 핫플레이스', '산책 코스'];
     const personPanel = `
         <p class="mma-panel-note">현재 지도에 표시된 인물을 먼저 확인합니다. 지도에 없으면 현재 RP를 바탕으로 위치를 별도로 찾습니다.</p>
         <div class="mma-custom-search mma-person-search-form">
@@ -4638,7 +4645,7 @@ function renderRecommendationPanel(activeTab = 'place') {
     const placePanel = `
         <p class="mma-panel-note">어떤 장소를 검색해볼까요? 모든 검색 내역은 수첩에 기록할 수 있습니다.</p>
         <div class="mma-recommend-buttons">
-            ${categories.map(cat => `<button data-category="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`).join('')}
+            ${categories.map((cat, index) => `<button data-category="${escapeHtml(cat)}">${escapeHtml(localizeMapUiText(categoryLabels[index]))}</button>`).join('')}
         </div>
         <div class="mma-custom-search">
             <input id="mma-custom-recommend" class="text_pole" placeholder="예) 비 오는 날 데이트, 비밀 명소, 고백하기 좋은 곳">
@@ -4774,9 +4781,7 @@ async function deleteRecommendation(id) {
         toast('이미 삭제되었거나 찾을 수 없는 검색 결과입니다.', 'warning');
         return false;
     }
-    if (!await askMapConfirmation(isKoreanMapLocale()
-        ? `${item.title || '이 검색 장소'}을(를) 삭제할까요?\n수집/반영해 둔 동일 항목도 함께 해제됩니다.`
-        : `Delete "${item.title || 'this searched place'}"?\nAny collected or applied state for this item will also be removed.`)) return false;
+    if (!await askMapConfirmation(mapUiFormat('deletePlace', item.title || localizeMapUiText('이 검색 장소')))) return false;
     if (getExistingMemory() !== memory) return false;
 
     const before = {
@@ -4876,7 +4881,9 @@ async function generateRecommendations(category) {
     pushDebugLog('search.place.generate.start', '장소 검색을 시작했습니다.', {
         placeResults: memory.recommendations?.length || 0,
     });
-    await withLoader(isKoreanMapLocale() ? `${category} 추천을 찾는 중...` : `Searching for ${category} recommendations...`, async () => {
+    const categorySource = ({ Restaurants: '맛집', 'Date spots': '데이트 명소', 'Trending places': '요즘 핫플레이스', 'Walking routes': '산책 코스' })[category];
+    const categoryLabel = categorySource ? localizeMapUiText(categorySource) : category;
+    await withLoader(mapUiFormat('recommendLoading', categoryLabel), async () => {
         let rawText = '';
         rawText = await generateQuietWithSelectedProfile(buildRecommendationPrompt(category), RECOMMENDATION_SCHEMA, { maxTokens: 5000 });
         const parsed = parseJson(rawText);
@@ -4979,7 +4986,7 @@ function getTrackedRouteSegments(tracked, map, positions) {
 function drawTrackedRoute(canvas, map, positions, memoryArg = null) {
     const tracked = (memoryArg || ensureMemory()).trackedPeople?.[visibleTrackedRouteKey];
     const segments = tracked ? getTrackedRouteSegments(tracked, map, positions) : [];
-    const key = JSON.stringify([visibleTrackedRouteKey, tracked?.name, isKoreanMapLocale(), segments]);
+    const key = JSON.stringify([visibleTrackedRouteKey, tracked?.name, getCurrentLocale(), segments]);
     if (trackedRouteRenderKeys.get(canvas) === key) return;
     canvas.querySelectorAll('.mma-tracked-route-layer, .mma-tracked-route-legend').forEach(node => node.remove());
     trackedRouteRenderKeys.set(canvas, key);
@@ -5002,9 +5009,7 @@ function drawTrackedRoute(canvas, map, positions, memoryArg = null) {
     }
     const legend = document.createElement('div');
     legend.className = 'mma-tracked-route-legend';
-    legend.textContent = isKoreanMapLocale()
-        ? '👣 ' + tracked.name + ' · 실선: 기록된 위치 연결 / 점선: 추정 (실제 이동 경로 미확인)'
-        : '👣 ' + tracked.name + ' · Solid: logged points / Dashed: estimated (actual path unknown)';
+    legend.textContent = mapUiFormat('routeLegend', tracked.name);
     const trigger = canvas.querySelector('.mma-map-discovery-trigger');
     if (trigger) trigger.after(svg, legend);
     else canvas.append(svg, legend);
@@ -5054,9 +5059,7 @@ function showTrackedRoute(key) {
     }
     const pos = isBonbonTheme() ? getBonbonJourneyPositions(map.locations.length) : getNodePositions(map.locations.length);
     if (!getTrackedRouteSegments(tracked, map, pos).length) {
-        toast(isKoreanMapLocale()
-            ? '현재 지도에 이어질 위치 기록이 두 개 이상 필요해. 위치를 다시 추적하거나 장소가 지도에 있는지 확인해 줘.'
-            : 'Two linked recorded positions are needed on this map. Refresh tracking or check the locations.', 'info');
+        toast(mapUiFormat('routeNeedsPoints'), 'info');
         return;
     }
     visibleTrackedRouteKey = key;
@@ -5110,9 +5113,7 @@ async function deletePersonSearchResult(id) {
         toast('이미 삭제되었거나 찾을 수 없는 검색 기록입니다.', 'warning');
         return false;
     }
-    if (!await askMapConfirmation(isKoreanMapLocale()
-        ? '이 인물 검색 기록을 삭제할까요?\n추적 중인 인물이나 이미 반영한 데이터는 삭제되지 않습니다.'
-        : 'Delete this person search record?\nTracked people and already-applied items will remain.')) return false;
+    if (!await askMapConfirmation(mapUiFormat('deletePerson'))) return false;
     if (getExistingMemory() !== memory) return false;
 
     const before = memory.searchResults?.length || 0;
@@ -6042,18 +6043,17 @@ function askMapConfirmation(message, { title, confirmLabel, cancelLabel } = {}) 
     const host = document.getElementById('mma-window');
     if (!host || activeMapConfirmation) return Promise.resolve(null);
 
-    const korean = isKoreanMapLocale();
     const dialog = document.createElement('dialog');
     dialog.className = 'mma-map-confirm';
     dialog.setAttribute('aria-labelledby', 'mma-map-confirm-title');
     dialog.setAttribute('aria-describedby', 'mma-map-confirm-message');
     dialog.innerHTML = `
         <section class="mma-discovery-confirm">
-            <h3 id="mma-map-confirm-title">${escapeHtml(title || (korean ? '지도' : 'Map'))}</h3>
+            <h3 id="mma-map-confirm-title">${escapeHtml(title || localizeMapUiText('지도'))}</h3>
             <p id="mma-map-confirm-message">${escapeHtml(message)}</p>
             <div class="mma-discovery-confirm-actions">
-                <button type="button" data-map-cancel autofocus>${escapeHtml(cancelLabel || (korean ? '취소' : 'Cancel'))}</button>
-                <button type="button" data-map-confirm>${escapeHtml(confirmLabel || (korean ? '확인' : 'Confirm'))}</button>
+                <button type="button" data-map-cancel autofocus>${escapeHtml(cancelLabel || localizeMapUiText('취소'))}</button>
+                <button type="button" data-map-confirm>${escapeHtml(confirmLabel || localizeMapUiText('확인'))}</button>
             </div>
         </section>`;
 
@@ -6370,12 +6370,7 @@ async function handleFootstepClick(footstepId) {
     }
     const label = footstep.visibleName === false ? '???' : footstep.label;
     const hint = getFootstepActivationHint(footstep);
-    const message = hint
-        ? `'${label}'의 현재 상태를 확인할까요?\n\n현재 신호: ${hint}`
-        : `'${label}'의 현재 상태를 확인할까요?`;
-    const confirmMessage = isKoreanMapLocale()
-        ? message
-        : `Check "${label}"'s current status?${hint ? '\n\nCurrent signal: ' + hint : ''}`;
+    const confirmMessage = mapUiFormat('footstep', label) + (hint ? mapUiFormat('signal', hint) : '');
     if (!await askMapConfirmation(confirmMessage)) return;
     const profile = await getOrGenerateFootstepProfile(footstepId);
     if (profile) renderFootstepPanel(footstepId);
@@ -7094,9 +7089,7 @@ function renderMapView() {
     content.querySelector('[data-action="close"]')?.addEventListener('click', () => closeMap('close-button'));
     content.querySelector('[data-action="refresh-all"]')?.addEventListener('click', () => generateMap(true));
     content.querySelector('[data-action="refresh-fresh"]')?.addEventListener('click', async () => {
-        const accepted = await askMapConfirmation(isKoreanMapLocale()
-            ? '현재 지도 대신 완전히 새 지도를 그릴까요?\n기존 수첩과 반영 데이터는 유지됩니다. 직전 지도는 이전 지도 불러오기로 한 번 복원할 수 있습니다.'
-            : 'Generate a fresh map instead of continuing the current one?\nNotebook and applied items are kept. You can restore the previous map once from the toolbar.');
+        const accepted = await askMapConfirmation(mapUiFormat('fresh'));
         if (accepted) generateMap(true, { freshStart: true });
     });
     content.querySelector('[data-action="restore-previous-map"]')?.addEventListener('click', () => restorePreviousMap());
@@ -7463,12 +7456,12 @@ function renderDiscoveryPanel(discoveryId) {
                 <h4>🔎 지금 발견한 것</h4>
                 <p><b>${escapeHtml(focus)}</b>${focusContext ? ` — ${escapeHtml(focusContext)}` : ''}</p>
                 <p>${escapeHtml(observation)}</p>
-                <p class="mma-evidence-note">${isKoreanMapLocale() ? '표시는 지도 AI의 근거 분류이며 사실을 보증하지는 않습니다.' : 'Evidence tags reflect the map AI assessment, not proof.'}</p>
+                <p class="mma-evidence-note">${escapeHtml(mapUiFormat('evidenceDisclaimer'))}</p>
             </section>
             ${stakes ? `<section class="mma-info-block"><h4>⏳ 이대로 두면</h4><p>${escapeHtml(stakes)}</p></section>` : ''}
             ${interactions.length ? `<section class="mma-info-block"><h4>↗️ 해볼 수 있는 일</h4><ul>${interactions.map(action => `<li>${escapeHtml(action)}</li>`).join('')}</ul></section>` : ''}
             ${item.participants?.length ? `<section class="mma-info-block"><h4>👥 관련 인물</h4><ul>${item.participants.map(person => `<li>${escapeHtml(person)}</li>`).join('')}</ul></section>` : ''}
-            ${sourceAnchors.length ? `<details class="mma-evidence-anchors"><summary>${isKoreanMapLocale() ? '📎 판단 근거' : '📎 Evidence basis'}</summary><ul>${sourceAnchors.map(anchor => `<li>${escapeHtml(anchor)}</li>`).join('')}</ul></details>` : ''}
+            ${sourceAnchors.length ? `<details class="mma-evidence-anchors"><summary>${escapeHtml(localizeMapUiText('📎 판단 근거'))}</summary><ul>${sourceAnchors.map(anchor => `<li>${escapeHtml(anchor)}</li>`).join('')}</ul></details>` : ''}
             <footer class="mma-place-actions mma-discovery-actions">
                 <div class="mma-event-actions">${renderActionButtons('discovery', item.id)}</div>
                 <button type="button" class="mma-discovery-dismiss" data-discovery-dismiss="${escapeHtml(item.id)}">현재 지도에서 숨기기</button>
@@ -8019,17 +8012,17 @@ function confirmManageAction(type, id, action) {
     };
     const labels = isKoreanMapLocale()
         ? { hold: '수집', inject: '반영', char: '반영', user: '반영', remove: '반영 해제' }
-        : { hold: 'Collect', inject: 'Apply', char: 'Apply', user: 'Apply', remove: 'Remove application' };
+        : { hold: localizeMapUiText('수집'), inject: localizeMapUiText('반영'), char: localizeMapUiText('반영'), user: localizeMapUiText('반영'), remove: mapUiFormat('removeApplication') };
     const options = { title: info.title, confirmLabel: labels[action] };
     if (isKoreanMapLocale()) return askMapConfirmation(messages[action] || `${info.title} 항목을 처리할까요?`, options);
-    const englishMessages = {
-        hold: `Save "${subject}" to the notebook? It won't affect roleplay unless applied later.\n\nContinue?`,
-        inject: `Use this selection as background context in future responses?`,
-        char: `Apply "${info.title}" so ${charName} notices it first?`,
-        user: `Apply "${info.title}" so ${userName} notices it first?`,
-        remove: `Clear its roleplay application? The map item will stay on the map.`,
+    const localizedMessages = {
+        hold: mapUiFormat('hold', subject),
+        inject: mapUiFormat('inject'),
+        char: mapUiFormat('notice', info.title, charName),
+        user: mapUiFormat('notice', info.title, userName),
+        remove: mapUiFormat('remove'),
     };
-    return askMapConfirmation(englishMessages[action] || `Manage "${info.title}"?`, options);
+    return askMapConfirmation(localizedMessages[action] || mapUiFormat('manage', info.title), options);
 }
 
 async function handleManageAction(type, id, action) {
@@ -8052,10 +8045,10 @@ async function handleManageAction(type, id, action) {
         const korean = isKoreanMapLocale();
         const choice = await askMapConfirmation(korean
             ? `이 장소의 퀘스트 ${availableQuestCount}개도 함께 ${action === 'hold' ? '수집' : '반영'}할까요?`
-            : `Include ${availableQuestCount} linked quest(s) with this location?`, {
-            title: korean ? '연결된 퀘스트' : 'Linked quests',
-            confirmLabel: korean ? '장소와 퀘스트' : 'Location and quests',
-            cancelLabel: korean ? '장소만' : 'Location only',
+            : mapUiFormat('includeQuests', availableQuestCount), {
+            title: mapUiFormat('linkedQuests'),
+            confirmLabel: mapUiFormat('locationAndQuests'),
+            cancelLabel: mapUiFormat('locationOnly'),
         });
         if (choice === null || !isTargetCurrent()) return;
         includeLinkedQuests = choice;
