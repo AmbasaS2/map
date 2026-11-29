@@ -1,0 +1,22 @@
+name: Map regression
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check syntax and regression tests
+        run: |
+          node --check index.js
+          export MAP_TEST_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$MAP_TEST_CHROME"
+          node --test *.test.mjs
