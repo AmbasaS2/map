@@ -34,6 +34,8 @@ test('native Chromium DOM: localized changes, font protection, marker identity, 
 const EXTENSION_ROOT_ID = 'mma-test-root';
 const mapLocaleObservers = new Map();
 const ENGLISH_UI = { '닫기': 'Close', '검색': 'Search', '수첩': 'Notebook' };
+const getMapUiDictionary = () => ENGLISH_UI;
+const formatMapUiTemplate = (locale, key, value) => key === 'routeLegend' ? '👣 ' + value : value;
 let locale = 'ko-kr', theme = 'modern', activeMapGeneration = null, mapResizeState = null, activeMapConfirmation = null;
 let saves = 0, memory, fullViewCalls = 0;
 const getCurrentLocale = () => locale;
