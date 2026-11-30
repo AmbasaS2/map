@@ -185,6 +185,51 @@ let saveMemorySequence = 0;
 let mapRevisionSequence = 0;
 // Only one map/selected-location generation may commit at a time.
 let activeMapGeneration = null;
+const auxiliaryJobs = new Map();
+let mainQuietRequestActive = false;
+
+function beginAuxiliaryJob(kind, memory, target = '') {
+    const key = kind + ':' + target;
+    if (!lifecycleEnabled || resettingNotebookKeys.has(getCurrentCharacterKey()) || !getStableChatSignature()) return null;
+    if (auxiliaryJobs.has(key)) {
+        toast('이미 지도 정보를 읽는 중입니다.', 'info');
+        return null;
+    }
+    const job = {
+        key, memory, epoch:lifecycleEpoch, signature:getStableChatSignature(),
+        metadata:safeContext()?.chatMetadata, controller:new AbortController(),
+        connectionProfile:String(getSettings().connectionProfile || 'main'),
+        panel:document.getElementById('mma-side-panel')?.firstElementChild || null,
+    };
+    auxiliaryJobs.set(key,job);
+    return job;
+}
+
+function assertAuxiliaryJob(job) {
+    if (!job || !lifecycleEnabled || job.epoch !== lifecycleEpoch || job.controller.signal.aborted ||
+        auxiliaryJobs.get(job.key) !== job || job.signature !== getStableChatSignature() ||
+        job.metadata !== safeContext()?.chatMetadata || getExistingMemory() !== job.memory)
+        throw createMapGenerationCancelledError('stale auxiliary request');
+}
+
+function canShowAuxiliaryResult(job) {
+    try { assertAuxiliaryJob(job); }
+    catch { return false; }
+    return isMapOverlayVisible() && document.getElementById('mma-side-panel')?.firstElementChild === job.panel;
+}
+
+function finishAuxiliaryJob(job) {
+    if (auxiliaryJobs.get(job?.key) === job) auxiliaryJobs.delete(job.key);
+}
+
+function cancelAuxiliaryJobs(reason) {
+    for (const job of auxiliaryJobs.values()) job.controller.abort(createMapGenerationCancelledError(reason));
+    auxiliaryJobs.clear();
+}
+
+function auxiliaryRequestOptions(job, maxTokens) {
+    return {maxTokens, signal:job.controller.signal, connectionProfile:job.connectionProfile};
+}
 let activeMapConfirmation = null;
 const attachedNotebookMemories = new WeakSet();
 const attachedNotebookFingerprints = new WeakMap();
@@ -2495,7 +2540,7 @@ function normalizeMap(raw, options = {}) {
             severity: String(event.severity || '보통'),
             // New observations from the parchment never become active injections automatically.
             // User choices in the reflection panel are the only source of observed/held/injected states.
-            status: 'available',
+            status: options.preserveEventStatuses?.get(id) || 'available',
             injectionText: String(event.injectionText || ''),
         }];
     });
@@ -3923,14 +3968,14 @@ ${getChatSnapshot(10) || '(no recent roleplay)'}
 Return JSON only.`;
 }
 
-async function repairAgeEvidenceIfNeeded(raw, name = '') {
+async function repairAgeEvidenceIfNeeded(raw, name = '', options = {}) {
     const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     if (!ageEvidenceNeedsRepair(obj)) return obj;
     try {
         const response = await generateQuietWithSelectedProfile(
             buildAgeEvidenceRepairPrompt(name || obj.name, obj),
             AGE_EVIDENCE_SCHEMA,
-            { maxTokens: 700 },
+            { ...options, maxTokens: 700 },
         );
         const repaired = parseJson(response, 'person.age.repair');
         if (!repaired || !ageBasisHasConcreteChronology(repaired.ageBasis)) {
@@ -3945,6 +3990,7 @@ async function repairAgeEvidenceIfNeeded(raw, name = '') {
             ageBasis: String(repaired.ageBasis || obj.ageBasis || ''),
         };
     } catch (error) {
+        if (options.signal?.aborted || isMapGenerationCancelledError(error)) throw error;
         pushDebugLog('person.age.repair.error', '연령 근거 재검증 요청에 실패해 원래 결과를 사용합니다.', {
             name: name || obj.name || '',
             error: serializeForDebug(error),
@@ -4239,10 +4285,15 @@ async function openPersonSearch() {
 }
 
 async function handlePersonSearch(query) {
-    try {
     const memory = ensureMemory();
+    const job = beginAuxiliaryJob('person-search', memory);
+    if (!job) return;
+    try {
     if (!memory.map) await generateMap(false);
+    assertAuxiliaryJob(job);
+    if (!memory.map) return;
     const startMap = memory.map;
+    const startRevision = memory.mapRevision;
     const startChatSignature = rememberCurrentChatSignature?.() || getStableChatSignature();
     let found = findPersonInMap(query);
     if (found) {
@@ -4252,7 +4303,9 @@ async function handlePersonSearch(query) {
             if (footstep && (!savedProfile || !isFootstepProfileCurrent(savedProfile, footstep, memory.map))) {
                 const profile = await getOrGenerateFootstepProfile(footstep.id);
                 if (!profile) return;
+                assertAuxiliaryJob(job);
                 assertChatSignatureUnchanged(startChatSignature, 'search.person');
+                assertMapStateUnchanged(startMap, startRevision, 'search.person');
                 assertMapSnapshotUnchanged(startMap, 'search.person', {
                     id: footstep.id,
                     locationId: footstep.locationId,
@@ -4275,13 +4328,17 @@ async function handlePersonSearch(query) {
             let enriched = false;
             await withLoader(mapUiFormat('checkSignal', query), async () => {
                 const modeConfig = getOutputModeConfig();
-                const rawText = await generateQuietWithSelectedProfile(buildPersonSearchPrompt(query, confirmed), PERSON_SEARCH_SCHEMA, { maxTokens: modeConfig.personSearchMaxTokens });
+                const rawText = await generateQuietWithSelectedProfile(buildPersonSearchPrompt(query, confirmed), PERSON_SEARCH_SCHEMA, auxiliaryRequestOptions(job, modeConfig.personSearchMaxTokens));
+                assertAuxiliaryJob(job);
                 assertChatSignatureUnchanged(startChatSignature, 'search.person');
+                assertMapStateUnchanged(startMap, startRevision, 'search.person');
                 assertMapSnapshotUnchanged(startMap, 'search.person');
                 const parsed = parseJson(rawText, 'search.person.map_present');
                 if (!parsed) throw new Error('지도 인물 검색 응답을 JSON 형식으로 읽지 못했습니다.');
-                const ageChecked = await repairAgeEvidenceIfNeeded(parsed, parsed.name || query);
+                const ageChecked = await repairAgeEvidenceIfNeeded(parsed, parsed.name || query, auxiliaryRequestOptions(job, 700));
+                assertAuxiliaryJob(job);
                 assertChatSignatureUnchanged(startChatSignature, 'search.person');
+                assertMapStateUnchanged(startMap, startRevision, 'search.person');
                 assertMapSnapshotUnchanged(startMap, 'search.person');
                 found = normalizeSearchResult(ageChecked, query, {
                     isOnMap: true,
@@ -4295,7 +4352,8 @@ async function handlePersonSearch(query) {
             });
             if (!enriched) return;
         }
-        assertMapSnapshotUnchanged(startMap, 'search.person');
+        assertAuxiliaryJob(job);
+        assertMapStateUnchanged(startMap, startRevision, 'search.person');
         memory.searchResults = [found, ...(memory.searchResults || [])];
         const saved = await saveMemory(memory);
         pushDebugLog(saved ? 'search.person.store.success' : 'search.person.store.save_failed', saved
@@ -4304,7 +4362,7 @@ async function handlePersonSearch(query) {
             personSearchHistory: memory.searchResults?.length || 0,
             saved,
         });
-        renderPersonSearchResultPanel(found, 'search');
+        if (saved && canShowAuxiliaryResult(job)) renderPersonSearchResultPanel(found, 'search');
         return;
     }
 
@@ -4312,17 +4370,23 @@ async function handlePersonSearch(query) {
     await withLoader(mapUiFormat('findSignal', query), async () => {
         let rawText = '';
         const modeConfig = getOutputModeConfig();
-        rawText = await generateQuietWithSelectedProfile(buildPersonSearchPrompt(query), PERSON_SEARCH_SCHEMA, { maxTokens: modeConfig.personSearchMaxTokens });
-        assertChatSignatureUnchanged(startChatSignature, 'search.person');
+        rawText = await generateQuietWithSelectedProfile(buildPersonSearchPrompt(query), PERSON_SEARCH_SCHEMA, auxiliaryRequestOptions(job, modeConfig.personSearchMaxTokens));
+        assertAuxiliaryJob(job);
+                assertChatSignatureUnchanged(startChatSignature, 'search.person');
+                assertMapStateUnchanged(startMap, startRevision, 'search.person');
         assertMapSnapshotUnchanged(startMap, 'search.person');
         const parsed = parseJson(rawText, 'search.person');
         if (!parsed) throw new Error('인물 검색 응답을 JSON 형식으로 읽지 못했습니다.');
-        const ageChecked = await repairAgeEvidenceIfNeeded(parsed, parsed.name || query);
-        assertChatSignatureUnchanged(startChatSignature, 'search.person');
+        const ageChecked = await repairAgeEvidenceIfNeeded(parsed, parsed.name || query, auxiliaryRequestOptions(job, 700));
+        assertAuxiliaryJob(job);
+                assertChatSignatureUnchanged(startChatSignature, 'search.person');
+                assertMapStateUnchanged(startMap, startRevision, 'search.person');
         assertMapSnapshotUnchanged(startMap, 'search.person');
         result = normalizeSearchResult(ageChecked, query, { isOnMap: false });
         memory.searchResults = [result, ...(memory.searchResults || [])];
         const saved = await saveMemory(memory);
+        if (!saved) result = null;
+        assertAuxiliaryJob(job);
         pushDebugLog(saved ? 'search.person.store.success' : 'search.person.store.save_failed', saved
             ? '인물 검색 기록을 저장했습니다.'
             : '인물 검색 기록 저장을 확인하지 못했습니다.', {
@@ -4330,10 +4394,13 @@ async function handlePersonSearch(query) {
             saved,
         });
     });
-    if (result) renderPersonSearchResultPanel(result, 'search');
+    if (result && canShowAuxiliaryResult(job)) renderPersonSearchResultPanel(result, 'search');
     } catch (error) {
         if (isMapGenerationCancelledError(error)) return;
-        throw error;
+        toast('인물 검색을 완료하지 못했습니다.', 'error');
+        pushDebugLog('search.person.error', String(error?.message || error));
+    } finally {
+        finishAuxiliaryJob(job);
     }
 }
 
@@ -4417,6 +4484,7 @@ function renderPersonSearchResultPanel(result, origin = 'search') {
 }
 
 async function addSearchResultToMap(result) {
+    if (activeMapGeneration) { toast('이미 지도 정보를 읽는 중입니다.', 'info'); return; }
     const memory = ensureMemory();
     const map = memory.map;
     if (!map || !result) return;
@@ -4519,7 +4587,7 @@ function uniqueFootsteps(list) {
     return out;
 }
 
-function trackFootstep(footstepId) {
+async function trackFootstep(footstepId) {
     const memory = ensureMemory();
     const map = memory.map;
     const footstep = map?.footsteps?.find(fp => fp.id === footstepId);
@@ -4543,15 +4611,16 @@ function trackFootstep(footstepId) {
         history: [],
     };
     upsertTrackedPerson(tracked);
-    saveMemory();
+    if (!await saveMemory(memory) || getExistingMemory() !== memory || !lifecycleEnabled) return;
     toast(isBonbonTheme()
         ? mapUiFormat('routeCardSaved', tracked.name)
         : mapUiFormat('trackFuture', tracked.name), 'success');
     renderNotebookPanel();
 }
 
-function trackPersonFromResult(result) {
+async function trackPersonFromResult(result) {
     if (!result) return;
+    const memory = ensureMemory();
     const tracked = {
         id: `track:${safeId(result.name)}:${Date.now()}`,
         name: result.name,
@@ -4569,7 +4638,7 @@ function trackPersonFromResult(result) {
         history: [],
     };
     upsertTrackedPerson(tracked);
-    saveMemory();
+    if (!await saveMemory(memory) || getExistingMemory() !== memory || !lifecycleEnabled) return;
     toast(isBonbonTheme()
         ? mapUiFormat('routeCardSaved', tracked.name)
         : mapUiFormat('trackFuture', tracked.name), 'success');
@@ -4578,7 +4647,12 @@ function trackPersonFromResult(result) {
 
 function upsertTrackedPerson(tracked) {
     const memory = ensureMemory();
-    const key = safeId(tracked.name, 'tracked');
+    const identity = value => stableOwnerKey('person', String(value || '').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase());
+    const canonicalKey = identity(tracked.name);
+    const matching = Object.keys(memory.trackedPeople).filter(key => identity(memory.trackedPeople[key]?.name) === canonicalKey);
+    // Keep a matching legacy key (and its history/route references), but
+    // never merge different names merely because their old lossy keys collide.
+    const key = matching.includes(canonicalKey) ? canonicalKey : (matching[0] || canonicalKey);
     const previous = memory.trackedPeople[key] || {};
     memory.trackedPeople[key] = {
         ...previous,
@@ -4594,11 +4668,17 @@ async function refreshTrackedPerson(key) {
     const memory = ensureMemory();
     const tracked = memory.trackedPeople?.[key];
     if (!tracked) return;
+    const job = beginAuxiliaryJob('track', memory, key);
+    if (!job) return;
+    let saved = false;
+    try {
     await withLoader(mapUiFormat('refreshTracked', tracked.name), async () => {
         let rawText = '';
-        rawText = await generateQuietWithSelectedProfile(buildTrackRefreshPrompt(tracked), TRACK_REFRESH_SCHEMA, { maxTokens: 5000 });
+        rawText = await generateQuietWithSelectedProfile(buildTrackRefreshPrompt(tracked), TRACK_REFRESH_SCHEMA, auxiliaryRequestOptions(job, 5000));
+        assertAuxiliaryJob(job);
+        if (memory.trackedPeople?.[key] !== tracked) throw createMapGenerationCancelledError('tracked person changed');
         const parsed = parseJson(rawText);
-        if (!parsed) return;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('인물 상태 응답을 JSON 형식으로 읽지 못했습니다.');
         tracked.history = Array.isArray(tracked.history) ? tracked.history : [];
         tracked.history.unshift({
             location: tracked.lastLocation,
@@ -4616,17 +4696,19 @@ async function refreshTrackedPerson(key) {
         tracked.hooks = normalizeStringArray(parsed.hooks || tracked.hooks || [], [], 6);
         tracked.injectionText = String(parsed.injectionText || tracked.injectionText || '');
         tracked.updatedAt = nowStamp();
-        await saveMemory();
+        saved = await saveMemory(memory);
+        assertAuxiliaryJob(job);
     });
-    if (getExistingMemory() !== memory) return;
+    if (!saved || !canShowAuxiliaryResult(job)) return;
     if (visibleTrackedRouteKey === key) refreshTrackedRoute(memory);
     renderNotebookPanel();
+    } finally { finishAuxiliaryJob(job); }
 }
 
 async function removeTrackedPerson(key) {
     const memory = ensureMemory();
     delete memory.trackedPeople[key];
-    await saveMemory();
+    if (!await saveMemory(memory)) return;
     if (getExistingMemory() !== memory) return;
     if (visibleTrackedRouteKey === key) clearTrackedRoute();
     renderNotebookPanel();
@@ -4954,7 +5036,14 @@ function wireRecommendationButtons(root) {
 }
 
 async function generateRecommendations(category) {
+    if (!String(category || '').trim()) return;
     const memory = ensureMemory();
+    const job = beginAuxiliaryJob('place-search', memory);
+    if (!job) return;
+    const map = memory.map;
+    const revision = memory.mapRevision;
+    let saved = false;
+    try {
     pushDebugLog('search.place.generate.start', '장소 검색을 시작했습니다.', {
         placeResults: memory.recommendations?.length || 0,
     });
@@ -4962,9 +5051,12 @@ async function generateRecommendations(category) {
     const categoryLabel = categorySource ? localizeMapUiText(categorySource) : category;
     await withLoader(mapUiFormat('recommendLoading', categoryLabel), async () => {
         let rawText = '';
-        rawText = await generateQuietWithSelectedProfile(buildRecommendationPrompt(category), RECOMMENDATION_SCHEMA, { maxTokens: 5000 });
+        rawText = await generateQuietWithSelectedProfile(buildRecommendationPrompt(category), RECOMMENDATION_SCHEMA, auxiliaryRequestOptions(job, 5000));
+        assertAuxiliaryJob(job);
+        assertMapStateUnchanged(map, revision, 'search.place');
         const parsed = parseJson(rawText);
-        const items = (parsed?.items || []).map((item, index) => ({
+        if (!Array.isArray(parsed?.items)) throw new Error('장소 검색 응답을 JSON 형식으로 읽지 못했습니다.');
+        const items = parsed.items.filter(item => item && typeof item === 'object' && !Array.isArray(item)).map((item, index) => ({
             id: item.id ? `recommendation:${safeId(item.id)}:${Date.now()}-${index}` : `recommendation:${safeId(item.title || category)}:${Date.now()}-${index}`,
             category: category,
             title: String(item.title || `검색 장소 ${index + 1}`),
@@ -4987,7 +5079,8 @@ async function generateRecommendations(category) {
         const transient = [...items, ...existing.filter(entry => !entry?.collected)]
             .slice(0, UNCOLLECTED_RECOMMENDATION_LIMIT);
         memory.recommendations = [...transient, ...collected];
-        const saved = await saveMemory(memory);
+        saved = await saveMemory(memory);
+        assertAuxiliaryJob(job);
         pushDebugLog(saved ? 'search.place.generate.success' : 'search.place.generate.save_failed', saved
             ? '장소 검색 결과를 저장했습니다.'
             : '장소 검색 결과 저장을 확인하지 못했습니다.', {
@@ -4996,7 +5089,8 @@ async function generateRecommendations(category) {
             saved,
         });
     });
-    renderRecommendationPanel();
+    if (saved && canShowAuxiliaryResult(job)) renderRecommendationPanel();
+    } finally { finishAuxiliaryJob(job); }
 }
 
 function renderNotebookPanel() {
@@ -5389,19 +5483,7 @@ function isEmptyObjectResponse(text) {
     return !!parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.keys(parsed).length === 0;
 }
 
-async function withGenerationTimeout(promise, ms, label = 'generation') {
-    let timer = null;
-    try {
-        return await Promise.race([
-            promise,
-            new Promise((_, reject) => {
-                timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), Math.max(1000, Number(ms || 0)));
-            }),
-        ]);
-    } finally {
-        if (timer) clearTimeout(timer);
-    }
-}
+
 
 function createMapGenerationCancelledError(reason = 'cancelled') {
     const error = new Error(`Map generation cancelled: ${reason}`);
@@ -5460,6 +5542,7 @@ function refreshMapGenerationControls() {
 }
 
 function beginMapGeneration(kind, locationId = '') {
+    if (!lifecycleEnabled || !getStableChatSignature() || resettingNotebookKeys.has(getCurrentCharacterKey())) return null;
     if (activeMapGeneration) {
         pushDebugLog('map.generate.ignored', '이미 진행 중인 지도 요청이 있어 새 요청을 시작하지 않았습니다.', {
             activeKind: activeMapGeneration.kind,
@@ -5476,6 +5559,7 @@ function beginMapGeneration(kind, locationId = '') {
         controller: new AbortController(),
         cancelled: false,
         startedAt: Date.now(),
+        signature:getStableChatSignature(), metadata:safeContext()?.chatMetadata, epoch:lifecycleEpoch,
         connectionProfile: String(getSettings().connectionProfile || 'main').trim() || 'main',
     };
     activeMapGeneration = job;
@@ -5496,7 +5580,7 @@ function cancelActiveMapGeneration(reason = 'cancelled') {
 }
 
 function assertCurrentMapGeneration(job) {
-    if (!job || job.cancelled || activeMapGeneration !== job || job.controller.signal.aborted) {
+    if (!job || !lifecycleEnabled || job.epoch !== lifecycleEpoch || job.signature !== getStableChatSignature() || job.metadata !== safeContext()?.chatMetadata || job.cancelled || activeMapGeneration !== job || job.controller.signal.aborted) {
         throw createMapGenerationCancelledError(job?.cancelled ? 'cancelled' : 'stale response');
     }
 }
@@ -5607,9 +5691,15 @@ async function generateQuietWithSelectedProfile(quietPrompt, jsonSchema = null, 
     const target = String(options.connectionProfile || settings.connectionProfile || 'main').trim();
     const ctx = stContext();
 
-    if (externalSignal?.aborted) throw createMapGenerationCancelledError('request was cancelled before start');
+    if (!lifecycleEnabled || externalSignal?.aborted) throw createMapGenerationCancelledError('request was cancelled before start');
 
     if (!target || target === 'main') {
+        // generateQuietPrompt uses ST's shared response-length state. Do not
+        // overlap two Map main-API calls, even after a logical cancellation.
+        // Never stop another extension's or the user's host generation.
+        if (mainQuietRequestActive) throw new Error('이미 지도 정보를 읽는 중입니다.');
+        mainQuietRequestActive = true;
+        try {
         options.observeMapRequest?.({ route: 'main', quietPrompt: prompt, coverage: 'host-final-unobserved' });
         pushDebugLog('request.profile', '메인 API로 요청합니다.', { target: 'main', schema: Boolean(jsonSchema), maxTokens });
         try {
@@ -5627,7 +5717,7 @@ async function generateQuietWithSelectedProfile(quietPrompt, jsonSchema = null, 
                     maxTokens,
                     max_tokens: maxTokens,
                 });
-            if (externalSignal?.aborted) throw createMapGenerationCancelledError('request was cancelled before response commit');
+            if (!lifecycleEnabled || externalSignal?.aborted) throw createMapGenerationCancelledError('request was cancelled before response commit');
             return result;
         } catch (error) {
             if (externalSignal?.aborted || isMapGenerationCancelledError(error)) throw createMapGenerationCancelledError('request was cancelled');
@@ -5642,11 +5732,12 @@ async function generateQuietWithSelectedProfile(quietPrompt, jsonSchema = null, 
                     maxTokens,
                     max_tokens: maxTokens,
                 });
-                if (externalSignal?.aborted) throw createMapGenerationCancelledError('request was cancelled before fallback response commit');
+                if (!lifecycleEnabled || externalSignal?.aborted) throw createMapGenerationCancelledError('request was cancelled before fallback response commit');
                 return fallback;
             }
             throw error;
         }
+        } finally { mainQuietRequestActive = false; }
     }
 
     const Service = await getConnectionManagerRequestService();
@@ -5683,7 +5774,7 @@ async function generateQuietWithSelectedProfile(quietPrompt, jsonSchema = null, 
             }
         }
     }
-    if (externalSignal?.aborted) throw createMapGenerationCancelledError('request was cancelled during lorebook scan');
+    if (!lifecycleEnabled || externalSignal?.aborted) throw createMapGenerationCancelledError('request was cancelled during lorebook scan');
     const finalPrompt = [lore, prompt].filter(Boolean).join('\n\n') + getSchemaAwareJsonInstruction(jsonSchema);
     const timeoutMs = 240000;
     const controller = new AbortController();
@@ -5722,6 +5813,7 @@ async function generateQuietWithSelectedProfile(quietPrompt, jsonSchema = null, 
             },
             {}
         );
+        if (externalSignal?.aborted || !lifecycleEnabled) throw createMapGenerationCancelledError('request was cancelled before response commit');
         const text = extractGeneratedText(result);
         if (!String(text || '').trim()) throw new Error('No message generated');
         if (jsonSchema && isEmptyObjectResponse(text)) throw new Error('Empty object response');
@@ -6099,7 +6191,7 @@ async function generateMap(force = false, options = {}) {
                     targetMinimums: minimums,
                 });
             }
-            await saveMemory(freshMemory);
+            if (!await saveMemory(freshMemory)) return;
             assertCurrentMapGeneration(job);
             syncExtensionPrompt();
             const rendered = refreshVisibleMapAfterBackgroundUpdate({ forceMapView: !hadMapBefore });
@@ -6197,6 +6289,7 @@ async function generateDiscoveries() {
             const rawText = await generateQuietWithSelectedProfile(prompt, schema, {
                 maxTokens: modeConfig.discoveryMaxTokens,
                 signal: job.controller.signal,
+                connectionProfile:job.connectionProfile,
             });
             assertCurrentMapGeneration(job);
             const parsed = parseJson(rawText, 'discovery.generate');
@@ -6214,7 +6307,7 @@ async function generateDiscoveries() {
             memory.discoveryGeneratedAt = nowStamp();
             appendDiscoveryHistory(memory, items);
             memory.lastAction = 'discoveries';
-            await saveMemory(memory);
+            if (!await saveMemory(memory)) return;
             assertCurrentMapGeneration(job);
             const expectedMinimum = outputMode === 'saver' ? 3 : 5;
             if (items.length < expectedMinimum) {
@@ -6284,7 +6377,7 @@ async function refreshLocation(locationId) {
                 } : l),
                 events: mergeLocationEvents(map.events, parsed.events || [], locationId),
                 footsteps: mergeLocationFootsteps(map.footsteps, parsed.footsteps || [], locationId),
-            });
+            }, {preserveEventStatuses:new Map(map.events.map(event=>[event.id,event.status]))});
             await reviewLocationIconsWithAi(normalized, {
                 job,
                 startChatSignature,
@@ -6303,7 +6396,7 @@ async function refreshLocation(locationId) {
             if (!memory.selectedLocationId) memory.selectedLocationId = locationId;
             memory.generatedAt = nowStamp();
             memory.lastAction = 'refresh-location';
-            await saveMemory(memory);
+            if (!await saveMemory(memory)) return;
             assertCurrentMapGeneration(job);
             syncExtensionPrompt();
             refreshVisibleMapAfterBackgroundUpdate({ locationId });
@@ -6401,7 +6494,11 @@ async function getOrGenerateFootstepProfile(footstepId) {
         return normalized;
     }
 
+    const job = beginAuxiliaryJob('footstep', memory, footstepId);
+    if (!job) return null;
+    const startRevision = memory.mapRevision;
     let profile = null;
+    try {
     const startChatSignature = rememberCurrentChatSignature?.() || getStableChatSignature();
     const footstepSnapshot = {
         id: footstep.id,
@@ -6410,20 +6507,27 @@ async function getOrGenerateFootstepProfile(footstepId) {
     };
     await withLoader(getFootstepLoaderText(footstep), async () => {
         let rawText = '';
-        rawText = await generateQuietWithSelectedProfile(buildFootstepProfilePrompt(footstep), FOOTSTEP_PROFILE_SCHEMA, { maxTokens: 5000 });
+        rawText = await generateQuietWithSelectedProfile(buildFootstepProfilePrompt(footstep), FOOTSTEP_PROFILE_SCHEMA, auxiliaryRequestOptions(job, 5000));
+        assertAuxiliaryJob(job);
+        assertMapStateUnchanged(map, startRevision, 'footstep.profile');
         assertChatSignatureUnchanged(startChatSignature, 'footstep.profile');
         assertMapSnapshotUnchanged(map, 'footstep.profile', footstepSnapshot);
         const parsed = parseJson(rawText, 'footstep.profile');
         if (!parsed) throw new Error('인물 상태 응답을 JSON 형식으로 읽지 못했습니다.');
-        const ageChecked = await repairAgeEvidenceIfNeeded(parsed, parsed.name || footstep.label);
+        const ageChecked = await repairAgeEvidenceIfNeeded(parsed, parsed.name || footstep.label, auxiliaryRequestOptions(job,700));
+        assertAuxiliaryJob(job);
+        assertMapStateUnchanged(map, startRevision, 'footstep.profile');
         assertChatSignatureUnchanged(startChatSignature, 'footstep.profile');
         assertMapSnapshotUnchanged(map, 'footstep.profile', footstepSnapshot);
         profile = normalizeFootstepProfile(ageChecked, footstep);
         memory.footstepProfiles = { ...(memory.footstepProfiles || {}), [footstepId]: profile };
         const saved = await saveMemory(memory);
-        if (!saved) throw new Error('인물 상태를 저장하지 못했습니다.');
+        if (!saved) { profile = null; return; }
+        assertAuxiliaryJob(job);
     });
+    try { assertAuxiliaryJob(job); } catch { return null; }
     return profile;
+    } finally { finishAuxiliaryJob(job); }
 }
 
 
@@ -6438,19 +6542,23 @@ function getFootstepActivationHint(footstep) {
 
 async function handleFootstepClick(footstepId) {
     const memory = ensureMemory();
-    const footstep = memory.map?.footsteps?.find(fp => fp.id === footstepId);
+    const map = memory.map;
+    const revision = memory.mapRevision;
+    const panel = document.getElementById('mma-side-panel')?.firstElementChild;
+    const current = () => lifecycleEnabled && getExistingMemory() === memory && memory.map === map && memory.mapRevision === revision && isMapOverlayVisible() && document.getElementById('mma-side-panel')?.firstElementChild === panel;
+    const footstep = map?.footsteps?.find(fp => fp.id === footstepId);
     if (!footstep) return;
     if (memory.footstepProfiles?.[footstepId] && isFootstepProfileCurrent(memory.footstepProfiles[footstepId], footstep, memory.map)) {
         const profile = await getOrGenerateFootstepProfile(footstepId);
-        if (profile) renderFootstepPanel(footstepId);
+        if (profile && current()) renderFootstepPanel(footstepId);
         return;
     }
     const label = footstep.visibleName === false ? '???' : footstep.label;
     const hint = getFootstepActivationHint(footstep);
     const confirmMessage = mapUiFormat('footstep', label) + (hint ? mapUiFormat('signal', hint) : '');
-    if (!await askMapConfirmation(confirmMessage)) return;
+    if (!await askMapConfirmation(confirmMessage) || !current()) return;
     const profile = await getOrGenerateFootstepProfile(footstepId);
-    if (profile) renderFootstepPanel(footstepId);
+    if (profile && current()) renderFootstepPanel(footstepId);
 }
 
 
@@ -6757,7 +6865,6 @@ async function withLoader(message, fn, options = {}) {
     } finally {
         pushDebugLog('loader.end', message);
         if (handle?.hide) await handle.hide();
-        setBusy(false);
     }
 }
 
@@ -6839,7 +6946,7 @@ function applyMapCanvasHeight(canvas, height, maxHeight = null, minHeight = null
 
 function beginMapResize(event) {
     const canvas = document.getElementById('mma-map-canvas');
-    if (!canvas) return;
+    if (!canvas || mapResizeState || event.isPrimary === false) return;
     event.preventDefault();
     event.stopPropagation();
 
@@ -6871,7 +6978,7 @@ function beginMapResize(event) {
 }
 
 function moveMapResize(event) {
-    if (!mapResizeState) return;
+    if (!mapResizeState || event.pointerId !== mapResizeState.pointerId) return;
     event.preventDefault();
     const canvas = mapResizeState.canvas || document.getElementById('mma-map-canvas');
     if (!canvas) return;
@@ -6883,7 +6990,7 @@ function moveMapResize(event) {
 }
 
 function endMapResize(event) {
-    if (!mapResizeState) return;
+    if (!mapResizeState || (event && event.pointerId !== mapResizeState.pointerId)) return;
     const canvas = mapResizeState.canvas || document.getElementById('mma-map-canvas');
     try { event?.currentTarget?.releasePointerCapture?.(mapResizeState.pointerId); } catch { /* noop */ }
     document.removeEventListener('pointermove', moveMapResize);
@@ -6931,6 +7038,10 @@ function createRoot() {
 }
 
 async function openMap() {
+    if (!lifecycleEnabled) return;
+    const epoch = lifecycleEpoch;
+    const signature = getStableChatSignature();
+    const metadata = safeContext()?.chatMetadata;
     try {
         setupDebugHooks();
         pushDebugLog('openMap.start', '지도를 여는 중입니다.');
@@ -6951,7 +7062,7 @@ async function openMap() {
         setBusy(true, '공용 수첩 저장소 확인 중...');
         try { await ensureNotebookStorage(); }
         finally { setBusy(false); }
-        if (!lifecycleEnabled || overlay?.classList.contains('mma-hidden')) return;
+        if (!lifecycleEnabled || epoch !== lifecycleEpoch || signature !== getStableChatSignature() || metadata !== safeContext()?.chatMetadata || !overlay?.isConnected || overlay.classList.contains('mma-hidden')) return;
         const memory = ensureMemory();
         pushDebugLog('openMap.visible', '지도 오버레이를 표시했습니다.', {
             theme: getThemeKey(),
@@ -7101,7 +7212,7 @@ function wireSpellButton() {
             const memory = ensureMemory();
             if (memory.map) renderMapView();
             else await generateMap(false);
-            if (isValidMapData(ensureMemory().map) && isMapOverlayVisible()) toast(getMapActivationCompleteText(), 'success');
+            // The generation function owns its verified success notification.
         } finally {
             spellCasting = false;
             const current = isMapOverlayVisible() ? document.getElementById('mma-spell-button') : null;
@@ -7584,7 +7695,7 @@ async function dismissDiscovery(discoveryId) {
     updateDiscoveryHistoryOutcome(memory, item, 'excluded');
     memory.discoveries = memory.discoveries.filter(entry => entry.id !== discoveryId);
     const layoutAfter = canvas ? getMapCanvasLayoutKey(memory) : '';
-    await saveMemory(memory);
+    if (!await saveMemory(memory)) return;
     if (!isMapOverlayVisible() || getExistingMemory() !== memory) return;
     if (wasLast && canvas?.isConnected && mapCanvasLayoutKeys.get(canvas) === layoutBefore
         && getMapCanvasLayoutKey(memory) === layoutAfter) {
@@ -8208,9 +8319,9 @@ async function handleManageAction(type, id, action) {
         }
     }
 
-    await saveMemory();
+    if (!await saveMemory(memory) || !isTargetCurrent()) return;
     syncExtensionPrompt();
-    if (!isMapOverlayVisible() || !isTargetCurrent()) return;
+    if (!isMapOverlayVisible()) return;
     refreshMapCanvasMarkers(memory);
     if (shouldReturnToNotebook) {
         renderNotebookPanel();
