@@ -7,10 +7,10 @@
   "js": "index.js",
   "css": "style.css",
   "author": "AmbasaS2",
-  "version": "3.2.14",
+  "version": "3.2.15",
   "homePage": "https://github.com/AmbasaS2",
   "auto_update": false,
-  "minimum_client_version": "1.12.6",
+  "minimum_client_version": "1.17.0",
   "name": "🗺️ 지도",
   "hooks": {
     "enable": "onEnable",
