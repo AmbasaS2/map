@@ -27,7 +27,7 @@ const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
 const DEBUG_LOG_LIMIT = 40;
 const memoryDebugLogs = [];
-const EXTENSION_VERSION = '3.2.13';
+const EXTENSION_VERSION = '3.2.14';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -544,7 +544,7 @@ function localizeMapUiText(input) {
         const failure = plain.match(/^지도 생성 실패:\s*(.*)$/u);
         if (failure) translated = mapUiFormat('failure', localizeMapUiText(failure[1]));
     }
-    return translated ? input.replace(plain, translated) : input;
+    return translated ? input.replace(plain, () => translated) : input;
 }
 
 function mapUiFormat(key, ...values) {
@@ -4196,7 +4196,7 @@ async function handlePersonSearch(query) {
         } else if (found.locationId) {
             const confirmed = found;
             let enriched = false;
-            await withLoader(`${query}의 현재 신호를 확인하는 중...`, async () => {
+            await withLoader(mapUiFormat('checkSignal', query), async () => {
                 const modeConfig = getOutputModeConfig();
                 const rawText = await generateQuietWithSelectedProfile(buildPersonSearchPrompt(query, confirmed), PERSON_SEARCH_SCHEMA, { maxTokens: modeConfig.personSearchMaxTokens });
                 assertChatSignatureUnchanged(startChatSignature, 'search.person');
@@ -4232,7 +4232,7 @@ async function handlePersonSearch(query) {
     }
 
     let result = null;
-    await withLoader(`${query}의 위치 신호를 찾는 중...`, async () => {
+    await withLoader(mapUiFormat('findSignal', query), async () => {
         let rawText = '';
         const modeConfig = getOutputModeConfig();
         rawText = await generateQuietWithSelectedProfile(buildPersonSearchPrompt(query), PERSON_SEARCH_SCHEMA, { maxTokens: modeConfig.personSearchMaxTokens });
@@ -4379,7 +4379,7 @@ async function addSearchResultToMap(result) {
             map.locations.push(location);
             locationId = location.id;
         } else {
-            toast(`현재 지도에는 장소를 최대 12개까지 표시할 수 있어 ${searchedLocation}을(를) 추가하지 못했습니다. 기존 장소를 다른 곳에 연결하지는 않았습니다.`, 'info');
+            toast(mapUiFormat('locationLimit', searchedLocation), 'info');
             return;
         }
     }
@@ -4425,8 +4425,8 @@ async function addSearchResultToMap(result) {
     if (isMapOverlayVisible() && getExistingMemory() === memory) refreshMapCanvasMarkers(memory);
     if (getExistingMemory() === memory) selectLocation(locationId, memory);
     toast(isBonbonTheme()
-        ? `${result.name}의 캐릭터 말을 게임판에 놓았습니다.`
-        : `${result.name}의 위치 신호를 지도에 표시했습니다.`, 'success');
+        ? mapUiFormat('piecePlaced', result.name)
+        : mapUiFormat('signalShown', result.name), 'success');
 }
 
 function uniqueFootsteps(list) {
@@ -4468,8 +4468,8 @@ function trackFootstep(footstepId) {
     upsertTrackedPerson(tracked);
     saveMemory();
     toast(isBonbonTheme()
-        ? `${tracked.name}의 동선 카드를 보관함에 넣었습니다.`
-        : `${tracked.name}의 이후 동선을 수첩에서 추적합니다.`, 'success');
+        ? mapUiFormat('routeCardSaved', tracked.name)
+        : mapUiFormat('trackFuture', tracked.name), 'success');
     renderNotebookPanel();
 }
 
@@ -4494,8 +4494,8 @@ function trackPersonFromResult(result) {
     upsertTrackedPerson(tracked);
     saveMemory();
     toast(isBonbonTheme()
-        ? `${tracked.name}의 동선 카드를 보관함에 넣었습니다.`
-        : `${tracked.name}의 이후 동선을 수첩에서 추적합니다.`, 'success');
+        ? mapUiFormat('routeCardSaved', tracked.name)
+        : mapUiFormat('trackFuture', tracked.name), 'success');
     renderNotebookPanel();
 }
 
@@ -4517,7 +4517,7 @@ async function refreshTrackedPerson(key) {
     const memory = ensureMemory();
     const tracked = memory.trackedPeople?.[key];
     if (!tracked) return;
-    await withLoader(`${tracked.name}의 현재 위치를 다시 찾는 중...`, async () => {
+    await withLoader(mapUiFormat('refreshTracked', tracked.name), async () => {
         let rawText = '';
         rawText = await generateQuietWithSelectedProfile(buildTrackRefreshPrompt(tracked), TRACK_REFRESH_SCHEMA, { maxTokens: 5000 });
         const parsed = parseJson(rawText);
@@ -4571,8 +4571,8 @@ function renderFailurePanel(title = '지도 생성 실패', detail = '처리 중
                 </div>
             </div>
             <div class="mma-parchment-center">
-                <div class="mma-blank-note">${escapeHtml(title)}</div>
-                <p class="mma-spell-hint">${escapeHtml(detail)}</p>
+                <div class="mma-blank-note">${escapeHtml(localizeMapUiText(title))}</div>
+                <p class="mma-spell-hint">${escapeHtml(localizeMapUiText(detail))}</p>
                 <div class="mma-place-actions">
                     <button data-action="copy-debug">${mapControlIcon('bug')} 디버그 로그 복사</button>
                     <button data-action="retry-map">다시 시도</button>
@@ -6152,14 +6152,14 @@ async function generateDiscoveries() {
                 renderDiscoveryListPanel();
             }
             toast(isBonbonTheme()
-                ? `새로운 발견 ${items.length}개를 보드에 표시했습니다.`
-                : `${ui.panelTitle} ${items.length}개를 표시했습니다.`, 'success');
+                ? mapUiFormat('boardDiscoveries', items.length)
+                : mapUiFormat('showDiscoveryCount', localizeMapUiText(ui.panelTitle), items.length), 'success');
             pushDebugLog('discovery.generate.success', '주변 발견을 저장했습니다.', {
                 outputMode,
                 count: items.length,
                 history: memory.discoveryHistory.length,
             });
-        }, { errorTitle: `${ui.name} 실패`, renderFailurePanel: false });
+        }, { errorTitle: mapUiFormat('actionFailed', localizeMapUiText(ui.name)), renderFailurePanel: false });
     } finally {
         finishMapGeneration(job);
     }
@@ -6231,8 +6231,8 @@ async function refreshLocation(locationId) {
             syncExtensionPrompt();
             refreshVisibleMapAfterBackgroundUpdate({ locationId });
             toast(isBonbonTheme()
-                ? `${location.name} 타일을 새로 배치했습니다.`
-                : `${location.name} 장소 새로고침이 완료되었습니다.`, 'success');
+                ? mapUiFormat('tileRefreshed', location.name)
+                : mapUiFormat('locationRefreshed', location.name), 'success');
         });
     } finally {
         finishMapGeneration(job);
@@ -6305,10 +6305,10 @@ function normalizeFootstepProfile(raw, footstep) {
 }
 
 function getFootstepLoaderText(footstep) {
-    const label = footstep?.visibleName === false ? '???' : (footstep?.label || '타겟');
-    if (isModernTheme()) return `${label} 타겟의 정보를 파악하는 중...`;
-    if (isBonbonTheme()) return `${label}의 캐릭터 말을 살펴보는 중...`;
-    return `${label}의 발자국을 읽는 중...`;
+    const label = footstep?.visibleName === false ? '???' : (footstep?.label || localizeMapUiText('타겟'));
+    if (isModernTheme()) return mapUiFormat('inspectTarget', label);
+    if (isBonbonTheme()) return mapUiFormat('inspectPiece', label);
+    return mapUiFormat('inspectFootstep', label);
 }
 
 async function getOrGenerateFootstepProfile(footstepId) {
@@ -6613,6 +6613,39 @@ function fallbackMap() {
     };
 }
 
+function mapUserErrorMessage(error, renderFailurePanel = true) {
+    const message = String(error?.message || error || '');
+    const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status ??
+        message.match(/\bHTTP\s+([45]\d{2})\b/i)?.[1] ??
+        message.match(/^(?:Map notebook request failed|Map notebook read failed) \(([45]\d{2})(?:,|\))/)?.[1]);
+    if (status === 403 || /403|Forbidden|permission|권한/i.test(message)) {
+        return localizeMapUiText('연결 프로필 권한을 확인해 주세요.');
+    }
+    const profile = message.match(/^선택한 확장 전용 프로필을 찾을 수 없습니다: (.*)$/s);
+    if (profile) return mapUiFormat('profileNotFound', profile[1]);
+    const timeout = message.match(/^Connection profile request timed out after (\d+)ms$/);
+    if (timeout) return mapUiFormat('requestTimeout', timeout[1]);
+    const known = [
+        'API 연결이 불안정합니다.',
+        'SillyTavern 로어북 활성화 기능을 사용할 수 없어 별도 프로필 요청을 중단했습니다.',
+        'ConnectionManagerRequestService를 찾지 못해 확장 전용 프로필 요청을 보낼 수 없습니다.',
+        '주변 발견을 연결할 지도 정보가 없습니다.',
+        '사용할 수 있는 구체적인 발견을 읽지 못했습니다.',
+        '인물 상태를 저장하지 못했습니다.',
+    ];
+    if (known.includes(message)) return localizeMapUiText(message);
+    if (Number.isInteger(status) && status >= 400 && status <= 599) return mapUiFormat('httpError', status);
+    if (/empty|비어|응답 없음|no message generated/i.test(message)) {
+        return localizeMapUiText('모델 응답이 비어 있습니다.');
+    }
+    if (/JSON|형식|parse|파싱|읽지 못/i.test(message)) {
+        return localizeMapUiText(renderFailurePanel
+            ? '모델 응답을 지도 형식으로 읽지 못했습니다.'
+            : '모델 응답 형식을 읽지 못했습니다.');
+    }
+    return localizeMapUiText('예기치 않은 오류가 발생했습니다. 디버그 로그를 확인해 주세요.');
+}
+
 async function withLoader(message, fn, options = {}) {
     let handle = null;
     pushDebugLog('loader.start', message);
@@ -6635,18 +6668,8 @@ async function withLoader(message, fn, options = {}) {
         }
         console.error('[MarauderMap]', error);
         pushDebugLog('loader.error', String(error?.message || error || ''), error);
-        const errorText = String(error?.message || error || '');
-        let userMessage = errorText || '알 수 없는 오류';
-        if (/403|Forbidden|permission|권한/i.test(errorText)) {
-            userMessage = '연결 프로필 권한을 확인해 주세요.';
-        } else if (/empty|비어|응답 없음/i.test(errorText)) {
-            userMessage = '모델 응답이 비어 있습니다.';
-        } else if (/JSON|형식|parse|파싱|읽지 못/i.test(errorText) || errorText.includes('API 연결이 불안정합니다')) {
-            userMessage = options.renderFailurePanel === false
-                ? '모델 응답 형식을 읽지 못했습니다.'
-                : '모델 응답을 지도 형식으로 읽지 못했습니다.';
-        }
-        toast(`${options.errorTitle || '지도 생성 실패'}:\n${userMessage}`, 'error');
+        const userMessage = mapUserErrorMessage(error, options.renderFailurePanel !== false);
+        toast(`${localizeMapUiText(options.errorTitle || '지도 생성 실패')}:\n${userMessage}`, 'error');
         // A failed background task must not replace an already usable map or
         // whatever panel the user chose to browse while it was running.
         let hasExistingMap = false;
@@ -6894,7 +6917,7 @@ function setBusy(isBusy, text = '') {
     const label = document.getElementById('mma-busy-text');
     if (!busy) return;
     busy.classList.toggle('mma-hidden', !isBusy);
-    if (label && text) label.textContent = text;
+    if (label && text) label.textContent = localizeMapUiText(text);
 }
 
 function renderSpellScreen() {
@@ -7193,7 +7216,7 @@ function refreshMapCanvasMarkers(memory) {
     // Bonbon group labels also contain the location name.
     for (const group of canvas.querySelectorAll('.mma-bonbon-stop-people')) {
         const location = locations.get(group.closest('.mma-bonbon-route-stop')?.dataset.locationId);
-        const label = `${location?.name || '장소'}의 인물`;
+        const label = mapUiFormat('locationPeople', location?.name || localizeMapUiText('장소'));
         if (group.getAttribute('aria-label') !== label) group.setAttribute('aria-label', label);
     }
     if (visibleTrackedRouteKey) refreshTrackedRoute(memory);
@@ -7341,7 +7364,7 @@ function renderCanvas(memoryArg = null) {
             if (!people) {
                 people = document.createElement('div');
                 people.className = 'mma-bonbon-stop-people';
-                people.setAttribute('aria-label', `${locations[locIndex]?.name || '장소'}의 인물`);
+                people.setAttribute('aria-label', mapUiFormat('locationPeople', locations[locIndex]?.name || localizeMapUiText('장소')));
                 people.style.setProperty('--mma-bonbon-sway-delay', `${-((locIndex % 5) * 0.37)}s`);
                 const peopleInner = document.createElement('div');
                 peopleInner.className = 'mma-bonbon-stop-people-inner';
@@ -7449,7 +7472,7 @@ function renderDiscoveryPanel(discoveryId) {
         <div class="mma-place-card mma-discovery-panel">
             <header class="mma-place-header">
                 <div><span class="mma-place-icon">${escapeHtml(emoji)}</span><strong>${escapeHtml(item.title)}</strong></div>
-                <button aria-label="${escapeHtml(ui.panelTitle)} 목록으로 돌아가기" title="${escapeHtml(ui.panelTitle)} 목록으로 돌아가기" data-action="back">${mapControlIcon('reply', '↩')}</button>
+                <button aria-label="${escapeHtml(mapUiFormat('backList', localizeMapUiText(ui.panelTitle)))}" title="${escapeHtml(mapUiFormat('backList', localizeMapUiText(ui.panelTitle)))}" data-action="back">${mapControlIcon('reply', '↩')}</button>
             </header>
             <div class="mma-event-location">📍 ${escapeHtml(item.locationName)} · ${escapeHtml(getDiscoveryEvidenceLabel(item.evidenceLevel))}</div>
             <section class="mma-info-block mma-discovery-body">
