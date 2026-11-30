@@ -9,6 +9,22 @@ export const INDEX_FORMAT = 'map-notebook-index-v1';
 export const BACKUP_FORMAT = 'map-notebook-legacy-backup-v1';
 export const INDEX_PATH = '/user/files/map-notebook-index-v1.json';
 const PREFIX = '/user/files/';
+const localWrites = new Map();
+// Web Locks coordinates tabs in the same browser/origin. It cannot coordinate
+// different devices. The fallback only serializes writes in this module.
+async function withWriteLock(name, task) {
+    const locks = globalThis.navigator?.locks;
+    if (locks?.request) return await locks.request('mma-notebook:' + name, task);
+    const previous = localWrites.get(name) || Promise.resolve();
+    const run = previous.then(task, task);
+    localWrites.set(name, run);
+    try { return await run; }
+    finally { if (localWrites.get(name) === run) localWrites.delete(name); }
+}
+function recoveryPath(key, revision) {
+    const nonce = globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2);
+    return PREFIX + 'map-notebook-recovery-' + stableHash(key) + '-r' + revision + '-' + nonce + '.json';
+}
 
 function stableHash(value) {
     let a = 0x811c9dc5;
@@ -85,9 +101,28 @@ export async function readNotebookIndex(context) {
     return value===null ? null : validIndex(value);
 }
 export async function writeNotebookIndex(keys,backup,context) {
-    const value=validIndex({format:INDEX_FORMAT,keys:[...new Set(keys)].sort(),backup});
-    await write(INDEX_PATH,value,context);
-    return value;
+    return await withWriteLock('index', async () => {
+        // Read latest registrations, not the calling tab's old index.
+        const prior = await readNotebookIndex(context);
+        const value=validIndex({format:INDEX_FORMAT,keys:[...new Set([...(prior?.keys || []), ...keys])].sort(),backup:backup || prior?.backup || ''});
+        await write(INDEX_PATH,value,context);
+        return value;
+    });
+}
+
+// Recover discoverable owner files that were uploaded before an interrupted
+// index write. One bounded verification batch, no polling or directory scan.
+export async function findExistingNotebookKeys(keys, context) {
+    const unique = [...new Set(keys)];
+    const found = [];
+    for (let i = 0; i < unique.length; i += 100) {
+        const batch = unique.slice(i, i + 100);
+        const urls = batch.map(notebookPath);
+        if (!urls.length) continue;
+        const result = await post('/api/files/verify', {urls}, context);
+        for (let j = 0; j < batch.length; j++) if (result?.[urls[j]] === true) found.push(batch[j]);
+    }
+    return found;
 }
 function validSnapshot(key,value) {
     if(value===null)return null;
@@ -101,16 +136,36 @@ export async function readNotebookSnapshot(key,context) {
     const item=validSnapshot(key,await read(notebookPath(key),context));
     return item ? {notebook:item.notebook,revision:item.revision} : null;
 }
-export async function writeNotebookSnapshot(key,notebook,expectedRevision,context) {
+export async function writeNotebookSnapshot(key,notebook,expectedRevision,context,options={}) {
     if(!notebook || typeof notebook!=='object' || Array.isArray(notebook))throw Error('Invalid map notebook data');
     if(!Number.isSafeInteger(expectedRevision) || expectedRevision<0)throw Error('Invalid map notebook revision');
-    const prior=await readNotebookSnapshot(key,context);
-    if((prior?.revision || 0)!==expectedRevision)
-        throw Error('Map notebook changed on another device. Refusing stale overwrite: '+key);
-    const value={format:NOTEBOOK_FORMAT,key,revision:expectedRevision+1,
-        savedAt:new Date().toISOString(),notebook};
-    await write(notebookPath(key),value,context);
-    return value.revision;
+    // Capture the caller's data before any asynchronous file operations.
+    const captured = JSON.parse(JSON.stringify(notebook));
+    return await withWriteLock(notebookPath(key), async () => {
+        const prior=await readNotebookSnapshot(key,context);
+        if((prior?.revision || 0)!==expectedRevision)
+            throw Error('Map notebook changed on another device. Refusing stale overwrite: '+key);
+        const value={format:NOTEBOOK_FORMAT,key,revision:expectedRevision+1,
+            savedAt:new Date().toISOString(),notebook:captured};
+        let recovery = '';
+        if (options.recoverable) {
+            // The stock ST upload endpoint has no compare-and-swap. Keep an
+            // immutable verified copy of every interactive write before
+            // replacing the primary; even a late conflicting overwrite is recoverable.
+            recovery = recoveryPath(key, value.revision);
+            await write(recovery,value,context);
+            options.onRecovery?.(recovery);
+            const latest=await readNotebookSnapshot(key,context);
+            if ((latest?.revision || 0)!==expectedRevision || !equal(latest?.notebook || null,prior?.notebook || null))
+                throw Error('Map notebook changed on another device. Recovery saved: '+recovery);
+        }
+        try { await write(notebookPath(key),value,context); }
+        catch (error) {
+            if (recovery) throw Error(String(error?.message || error) + '; recovery saved: ' + recovery);
+            throw error;
+        }
+        return value.revision;
+    });
 }
 export async function backupLegacyNotebooks(legacy,context) {
     if(!legacy || typeof legacy!=='object' || Array.isArray(legacy))throw Error('Invalid legacy map notebook store');
