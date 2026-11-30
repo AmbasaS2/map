@@ -27,7 +27,7 @@ const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
 const DEBUG_LOG_LIMIT = 40;
 const memoryDebugLogs = [];
-const EXTENSION_VERSION = '3.2.14';
+const EXTENSION_VERSION = '3.2.15';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -186,6 +186,7 @@ let mapRevisionSequence = 0;
 // Only one map/selected-location generation may commit at a time.
 let activeMapGeneration = null;
 const auxiliaryJobs = new Map();
+const activeMapLoaders = new Set();
 let mainQuietRequestActive = false;
 
 function beginAuxiliaryJob(kind, memory, target = '') {
@@ -225,6 +226,13 @@ function finishAuxiliaryJob(job) {
 function cancelAuxiliaryJobs(reason) {
     for (const job of auxiliaryJobs.values()) job.controller.abort(createMapGenerationCancelledError(reason));
     auxiliaryJobs.clear();
+}
+
+function hideActiveMapLoaders() {
+    for (const handle of activeMapLoaders) {
+        activeMapLoaders.delete(handle);
+        try { void Promise.resolve(handle.hide()).catch(() => {}); } catch { /* noop */ }
+    }
 }
 
 function auxiliaryRequestOptions(job, maxTokens) {
@@ -271,7 +279,7 @@ function assertChatSignatureUnchanged(startSignature, operation = 'request') {
 }
 
 function assertMapSnapshotUnchanged(startMap, operation = 'request', footstepSnapshot = null) {
-    const currentMap = ensureMemory().map;
+    const currentMap = getExistingMemory()?.map;
     let changed = currentMap !== startMap;
     if (!changed && footstepSnapshot) {
         const live = currentMap?.footsteps?.find(item => String(item.id) === String(footstepSnapshot.id));
@@ -287,10 +295,10 @@ function assertMapSnapshotUnchanged(startMap, operation = 'request', footstepSna
 }
 
 function assertMapStateUnchanged(startMap, startRevision, operation = 'request') {
-    const memory = ensureMemory();
-    const currentRevision = String(memory.mapRevision || '');
+    const memory = getExistingMemory();
+    const currentRevision = String(memory?.mapRevision || '');
     const expectedRevision = String(startRevision || '');
-    if (lifecycleEnabled && memory.map === startMap && currentRevision === expectedRevision) return;
+    if (lifecycleEnabled && memory && memory.map === startMap && currentRevision === expectedRevision) return;
     pushDebugLog(`${operation}.cancelled.map_changed`, '요청 중 지도가 갱신되어 이전 지도 기준 결과를 저장하지 않았습니다.', {
         expectedRevision,
         currentRevision,
@@ -514,6 +522,7 @@ function setupDebugHooks() {
     window.addEventListener('pagehide', () => {
         cancelActiveMapGeneration('page hidden');
         cancelAuxiliaryJobs('page hidden');
+        hideActiveMapLoaders();
         if (mapResizeState) endMapResize();
     }, { signal });
     window.visualViewport?.addEventListener?.('resize', () => {
@@ -1634,7 +1643,7 @@ function attachCharacterNotebook(memory) {
     if (resetChanged) clearSharedNotebookData(memory);
 
     const oldKey = String(memory.sharedNotebookKey || '');
-    const matchingOldOwners = knownNotebookIdentities(safeContext()).filter(item => item.legacy === oldKey);
+    const matchingOldOwners = oldKey && oldKey !== key ? knownNotebookIdentities(safeContext()).filter(item => item.legacy === oldKey) : [];
     const foreignOrAmbiguous = Boolean(oldKey && oldKey !== key &&
         (matchingOldOwners.length !== 1 || matchingOldOwners[0].key !== key));
     if (foreignOrAmbiguous && notebookHasData(memory) && !memory.legacySharedNotebookBackup) {
@@ -4285,6 +4294,7 @@ async function openPersonSearch() {
 }
 
 async function handlePersonSearch(query) {
+    if (!String(query || '').trim()) return;
     const memory = ensureMemory();
     const job = beginAuxiliaryJob('person-search', memory);
     if (!job) return;
@@ -4362,7 +4372,7 @@ async function handlePersonSearch(query) {
             personSearchHistory: memory.searchResults?.length || 0,
             saved,
         });
-        if (saved && canShowAuxiliaryResult(job)) renderPersonSearchResultPanel(found, 'search');
+        if (saved && canShowAuxiliaryResult(job) && memory.map === startMap && memory.mapRevision === startRevision) renderPersonSearchResultPanel(found, 'search');
         return;
     }
 
@@ -4394,7 +4404,7 @@ async function handlePersonSearch(query) {
             saved,
         });
     });
-    if (result && canShowAuxiliaryResult(job)) renderPersonSearchResultPanel(result, 'search');
+    if (result && canShowAuxiliaryResult(job) && memory.map === startMap && memory.mapRevision === startRevision) renderPersonSearchResultPanel(result, 'search');
     } catch (error) {
         if (isMapGenerationCancelledError(error)) return;
         toast('인물 검색을 완료하지 못했습니다.', 'error');
@@ -4982,7 +4992,8 @@ async function deleteRecommendation(id) {
     // A plain search-result delete does not touch roleplay context at all.
     // Rebuild the hidden extension prompt only when this same item had been
     // explicitly set to inject / character notice / user notice.
-    if (removedInjectedContext) syncExtensionPrompt();
+    if (verified && removedInjectedContext) syncExtensionPrompt();
+    if (!lifecycleEnabled || getExistingMemory() !== memory) return verified;
     toast(verified ? '검색 내역을 완전히 삭제했습니다.' : '삭제 저장을 확인하지 못했습니다. 디버그 로그를 확인해 주세요.', verified ? 'success' : 'warning');
     const panel = document.getElementById('mma-side-panel');
     if (panel?.querySelector('#mma-recommend-results')) renderRecommendationPanel();
@@ -5009,7 +5020,7 @@ function wireRecommendationButtons(root) {
                 saved,
             });
             toast(saved ? '검색 내역을 수첩에 기록했습니다.' : '수첩 저장을 확인하지 못했습니다. 디버그 로그를 확인해 주세요.', saved ? 'success' : 'warning');
-            renderNotebookPanel();
+            if (lifecycleEnabled && getExistingMemory() === memory) renderNotebookPanel();
         });
     });
     root.querySelectorAll('[data-recommend-id]').forEach(card => {
@@ -5089,7 +5100,7 @@ async function generateRecommendations(category) {
             saved,
         });
     });
-    if (saved && canShowAuxiliaryResult(job)) renderRecommendationPanel();
+    if (saved && canShowAuxiliaryResult(job) && memory.map === map && memory.mapRevision === revision) renderRecommendationPanel();
     } finally { finishAuxiliaryJob(job); }
 }
 
@@ -5303,6 +5314,7 @@ async function deletePersonSearchResult(id) {
         removedFromChat,
         removedFromNotebook,
     });
+    if (!lifecycleEnabled || getExistingMemory() !== memory) return verified;
     toast(verified ? '인물 검색 기록을 삭제했습니다.' : '삭제 저장을 확인하지 못했습니다. 디버그 로그를 확인해 주세요.', verified ? 'success' : 'warning');
     renderNotebookPanel();
     return verified;
@@ -5572,6 +5584,7 @@ function cancelActiveMapGeneration(reason = 'cancelled') {
     const job = activeMapGeneration;
     if (!job) return false;
     job.cancelled = true;
+    spellCasting = false;
     try { job.controller.abort(createMapGenerationCancelledError(reason)); } catch { /* noop */ }
     if (activeMapGeneration === job) activeMapGeneration = null;
     refreshMapGenerationControls();
@@ -6153,6 +6166,7 @@ async function generateMap(force = false, options = {}) {
             const freshMemory = ensureMemory();
             assertCurrentMapGeneration(job);
             assertMapStateUnchanged(startMap, startMapRevision, 'map.generate');
+            const prior = {map:freshMemory.map,mapRevision:freshMemory.mapRevision,previousMap:freshMemory.previousMap,discoveries:clone(freshMemory.discoveries),selectedLocationId:freshMemory.selectedLocationId,generatedAt:freshMemory.generatedAt,lastAction:freshMemory.lastAction};
             if (rollbackSnapshot) commitPreviousMapSnapshot(freshMemory, rollbackSnapshot);
             freshMemory.map = normalizedMap;
             freshMemory.mapRevision = createMapRevisionToken();
@@ -6191,7 +6205,11 @@ async function generateMap(force = false, options = {}) {
                     targetMinimums: minimums,
                 });
             }
-            if (!await saveMemory(freshMemory)) return;
+            const committedRevision = freshMemory.mapRevision;
+            if (!await saveMemory(freshMemory)) {
+                if (getExistingMemory() === freshMemory && freshMemory.mapRevision === committedRevision) Object.assign(freshMemory,prior);
+                return;
+            }
             assertCurrentMapGeneration(job);
             syncExtensionPrompt();
             const rendered = refreshVisibleMapAfterBackgroundUpdate({ forceMapView: !hadMapBefore });
@@ -6303,11 +6321,15 @@ async function generateDiscoveries() {
             const memory = ensureMemory();
             const items = normalizeDiscoveries(parsed, memory.map, memory.discoveryHistory, outputMode);
             assertCurrentMapGeneration(job);
+            const prior = {discoveries:memory.discoveries,discoveryHistory:clone(memory.discoveryHistory),discoveryGeneratedAt:memory.discoveryGeneratedAt,lastAction:memory.lastAction};
             memory.discoveries = items;
             memory.discoveryGeneratedAt = nowStamp();
             appendDiscoveryHistory(memory, items);
             memory.lastAction = 'discoveries';
-            if (!await saveMemory(memory)) return;
+            if (!await saveMemory(memory)) {
+                if (getExistingMemory() === memory && memory.discoveries === items) Object.assign(memory,prior);
+                return;
+            }
             assertCurrentMapGeneration(job);
             const expectedMinimum = outputMode === 'saver' ? 3 : 5;
             if (items.length < expectedMinimum) {
@@ -6388,6 +6410,7 @@ async function refreshLocation(locationId) {
             assertCurrentMapGeneration(job);
             assertChatSignatureUnchanged(startChatSignature, 'location.refresh');
             assertMapStateUnchanged(map, startMapRevision, 'location.refresh');
+            const prior = {map:memory.map,mapRevision:memory.mapRevision,previousMap:memory.previousMap,selectedLocationId:memory.selectedLocationId,generatedAt:memory.generatedAt,lastAction:memory.lastAction};
             if (rollbackSnapshot) commitPreviousMapSnapshot(memory, rollbackSnapshot);
             memory.map = normalized;
             memory.mapRevision = createMapRevisionToken();
@@ -6396,7 +6419,11 @@ async function refreshLocation(locationId) {
             if (!memory.selectedLocationId) memory.selectedLocationId = locationId;
             memory.generatedAt = nowStamp();
             memory.lastAction = 'refresh-location';
-            if (!await saveMemory(memory)) return;
+            const committedRevision = memory.mapRevision;
+            if (!await saveMemory(memory)) {
+                if (getExistingMemory() === memory && memory.mapRevision === committedRevision) Object.assign(memory,prior);
+                return;
+            }
             assertCurrentMapGeneration(job);
             syncExtensionPrompt();
             refreshVisibleMapAfterBackgroundUpdate({ locationId });
@@ -6833,11 +6860,16 @@ function mapUserErrorMessage(error, renderFailurePanel = true) {
 
 async function withLoader(message, fn, options = {}) {
     let handle = null;
+    const epoch = lifecycleEpoch;
+    const signature = getStableChatSignature();
+    const metadata = safeContext()?.chatMetadata;
+    const current = () => lifecycleEnabled && epoch === lifecycleEpoch && signature === getStableChatSignature() && metadata === safeContext()?.chatMetadata;
     pushDebugLog('loader.start', message);
     try {
         const ctx = stContext();
         if (ctx.loader?.show) {
             handle = ctx.loader.show({ message: localizeMapUiText(message), title: getThemeConfig().loaderTitle, blocking: false, toastMode: 'static' });
+            if (handle?.hide) activeMapLoaders.add(handle);
         } else {
             // Never cover the map in the fallback path. Browsing the current
             // map, notebook, and existing footstep information stays available.
@@ -6845,7 +6877,7 @@ async function withLoader(message, fn, options = {}) {
         }
         await fn();
     } catch (error) {
-        if (isMapGenerationCancelledError(error)) {
+        if (!current() || isMapGenerationCancelledError(error)) {
             pushDebugLog('loader.cancelled', '지도 생성 작업이 취소되어 화면을 바꾸지 않았습니다.', {
                 message: String(error?.message || error || ''),
             });
@@ -6864,7 +6896,9 @@ async function withLoader(message, fn, options = {}) {
         }
     } finally {
         pushDebugLog('loader.end', message);
-        if (handle?.hide) await handle.hide();
+        if (handle && activeMapLoaders.delete(handle)) {
+            try { await handle.hide(); } catch { /* noop */ }
+        }
     }
 }
 
@@ -7061,7 +7095,7 @@ async function openMap() {
         startMarauderSerifProtection();
         setBusy(true, '공용 수첩 저장소 확인 중...');
         try { await ensureNotebookStorage(); }
-        finally { setBusy(false); }
+        finally { if (lifecycleEnabled && epoch === lifecycleEpoch && metadata === safeContext()?.chatMetadata) setBusy(false); }
         if (!lifecycleEnabled || epoch !== lifecycleEpoch || signature !== getStableChatSignature() || metadata !== safeContext()?.chatMetadata || !overlay?.isConnected || overlay.classList.contains('mma-hidden')) return;
         const memory = ensureMemory();
         pushDebugLog('openMap.visible', '지도 오버레이를 표시했습니다.', {
@@ -7074,7 +7108,7 @@ async function openMap() {
     } catch (error) {
         pushDebugLog('openMap.error', '지도 열기 실패', error);
         console.error('[MarauderMap] openMap failed:', error);
-        renderFailurePanel('공용 수첩 저장소 오류', '공용 수첩 파일을 확인하지 못했습니다. 지도 데이터는 삭제되지 않았습니다.');
+        if (lifecycleEnabled && epoch === lifecycleEpoch && metadata === safeContext()?.chatMetadata) renderFailurePanel('공용 수첩 저장소 오류', '공용 수첩 파일을 확인하지 못했습니다. 지도 데이터는 삭제되지 않았습니다.');
     }
 }
 
@@ -7200,7 +7234,8 @@ function wireSpellButton() {
     const activate = async (event) => {
         event?.preventDefault?.();
         if (spellCasting || button.disabled) return;
-        spellCasting = true;
+        const cast = {};
+        spellCasting = cast;
         button.disabled = true;
         button.classList.add('mma-casting');
         const label = button.querySelector('span');
@@ -7214,6 +7249,7 @@ function wireSpellButton() {
             else await generateMap(false);
             // The generation function owns its verified success notification.
         } finally {
+            if (spellCasting !== cast) return;
             spellCasting = false;
             const current = isMapOverlayVisible() ? document.getElementById('mma-spell-button') : null;
             if (current) {
@@ -8755,7 +8791,9 @@ function getStoredCharacterNotebookEntries() {
         if (currentName && currentName !== '{{char}}') namesByKey.set(currentKey, currentName);
     }
 
-    const archived = new Set(identities.filter(item => identities.filter(other => other.legacy === item.legacy).length === 1 && Object.hasOwn(notebooks,item.key)).map(item=>item.legacy));
+    const ownerCounts = new Map();
+    for (const item of identities) ownerCounts.set(item.legacy, (ownerCounts.get(item.legacy) || 0) + 1);
+    const archived = new Set(identities.filter(item => ownerCounts.get(item.legacy) === 1 && Object.hasOwn(notebooks,item.key)).map(item=>item.legacy));
     return Object.keys(notebooks).filter(key => !archived.has(key) && notebookHasData(notebooks[key])).map(key => {
         const matchedName = namesByKey.get(key) || '';
         const isCurrent = key === currentKey;
@@ -8877,7 +8915,11 @@ async function openStoredCharacterNotebookResetPopup() {
     const epoch = lifecycleEpoch;
     const result = await popup.show();
     if (!lifecycleEnabled || lifecycleEpoch !== epoch || result !== POPUP_RESULT.AFFIRMATIVE) return;
-    await resetStoredCharacterNotebook(String(select.value || ''));
+    try { await resetStoredCharacterNotebook(String(select.value || '')); }
+    catch (error) {
+        pushDebugLog('notebook.reset.error', String(error?.message || error));
+        if (lifecycleEnabled && epoch === lifecycleEpoch) toast('변경 내용을 저장하지 못했습니다. 다시 저장하거나 다른 기기의 변경을 확인해 주세요.', 'error');
+    }
 }
 
 function setupExtensionButtonInSettings() {
@@ -9041,6 +9083,7 @@ function handleMapChatChanged() {
     }
     cancelActiveMapGeneration('chat changed');
     cancelAuxiliaryJobs('chat changed');
+    hideActiveMapLoaders();
     visibleTrackedRouteKey = '';
     closeMap('chat.changed');
     try { safeContext()?.setExtensionPrompt?.(EXTENSION_PROMPT_KEY,''); } catch { /* noop */ }
@@ -9177,6 +9220,8 @@ export function onDisable() {
     debugHookController?.abort();
     debugHookController = null;
     cancelAuxiliaryJobs('extension disabled');
+    hideActiveMapLoaders();
+    spellCasting = false;
     visibleTrackedRouteKey = '';
     stopMarauderSerifProtection();
     stopMapUiLocaleObservers();
