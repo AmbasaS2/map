@@ -902,9 +902,11 @@ async function initializeNotebookStorage() {
         owners.add(identity.key);
         legacyOwners.set(identity.legacy, owners);
     }
+    const ambiguousLegacyKeys = [...new Set([...(index.ambiguousLegacyKeys || []), ...[...legacyOwners].filter(([key,owners])=>owners.size > 1 && cache[key]).map(([key])=>key)])];
+    const quarantined = new Set(ambiguousLegacyKeys);
     const migrated = [];
     for (const {key,legacy: oldKey} of identities) {
-        if (legacyOwners.get(oldKey)?.size !== 1 || !cache[oldKey] || cache[key]) continue;
+        if (quarantined.has(oldKey) || legacyOwners.get(oldKey)?.size !== 1 || !cache[oldKey] || cache[key]) continue;
         const source = clone(cache[oldKey]);
         const existing = await readNotebookSnapshot(key, ctx);
         if (existing) {
@@ -916,7 +918,7 @@ async function initializeNotebookStorage() {
         }
         migrated.push(key);
     }
-    if (migrated.length) index = await writeNotebookIndex([...index.keys,...migrated],index.backup,ctx);
+    if (migrated.length || ambiguousLegacyKeys.length !== (index.ambiguousLegacyKeys || []).length) index = await writeNotebookIndex([...index.keys,...migrated],index.backup,ctx,{ambiguousLegacyKeys});
     notebookFiles=cache;
     notebookFileRevisions=revisions;
     notebookFileIndex=index;
@@ -972,7 +974,8 @@ async function writeCurrentNotebookFile(key) {
     const snapshot=notebookFiles[key];
     if (!snapshot) return false;
     const revision=await writeNotebookSnapshot(key,snapshot,notebookFileRevisions[key] || 0,stContext(),{
-        recoverable:true, onRecovery:path=>pushDebugLog('notebook.recovery.saved','Verified recovery file: '+path),
+        recoverable:true, ...(pendingNotebookWrites.has(key) ? {expectedNotebook:pendingNotebookWrites.get(key)} : {}),
+        onRecovery:path=>pushDebugLog('notebook.recovery.saved','Verified recovery file: '+path),
     });
     notebookFileRevisions[key]=revision;
     if (!notebookFileIndex.keys.includes(key)) {
@@ -1645,7 +1648,7 @@ function attachCharacterNotebook(memory) {
     const oldKey = String(memory.sharedNotebookKey || '');
     const matchingOldOwners = oldKey && oldKey !== key ? knownNotebookIdentities(safeContext()).filter(item => item.legacy === oldKey) : [];
     const foreignOrAmbiguous = Boolean(oldKey && oldKey !== key &&
-        (matchingOldOwners.length !== 1 || matchingOldOwners[0].key !== key));
+        (notebookFileIndex?.ambiguousLegacyKeys?.includes(oldKey) || matchingOldOwners.length !== 1 || matchingOldOwners[0].key !== key));
     if (foreignOrAmbiguous && notebookHasData(memory) && !memory.legacySharedNotebookBackup) {
         // Retain the old chat copy without injecting or assigning it to the
         // wrong owner. Existing server files remain intact as well.
@@ -8793,7 +8796,8 @@ function getStoredCharacterNotebookEntries() {
 
     const ownerCounts = new Map();
     for (const item of identities) ownerCounts.set(item.legacy, (ownerCounts.get(item.legacy) || 0) + 1);
-    const archived = new Set(identities.filter(item => ownerCounts.get(item.legacy) === 1 && Object.hasOwn(notebooks,item.key)).map(item=>item.legacy));
+    const quarantined = new Set(notebookFileIndex?.ambiguousLegacyKeys || []);
+    const archived = new Set(identities.filter(item => !quarantined.has(item.legacy) && ownerCounts.get(item.legacy) === 1 && Object.hasOwn(notebooks,item.key)).map(item=>item.legacy));
     return Object.keys(notebooks).filter(key => !archived.has(key) && notebookHasData(notebooks[key])).map(key => {
         const matchedName = namesByKey.get(key) || '';
         const isCurrent = key === currentKey;
@@ -8835,7 +8839,7 @@ async function resetStoredCharacterNotebook(key) {
         if (!settings.characterNotebookResets || typeof settings.characterNotebookResets !== 'object' || Array.isArray(settings.characterNotebookResets)) settings.characterNotebookResets = {};
         const empty = {...createEmptyNotebook(),resetToken};
         const revision = await writeNotebookSnapshot(key,empty,notebookFileRevisions[key] || 0,stContext(),{
-            recoverable:true, onRecovery:path=>pushDebugLog('notebook.recovery.saved','Verified recovery file: '+path),
+            recoverable:true, expectedNotebook:notebooks[key], onRecovery:path=>pushDebugLog('notebook.recovery.saved','Verified recovery file: '+path),
         });
         notebookFileRevisions[key] = revision;
         notebookFiles[key] = empty;
