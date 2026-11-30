@@ -13,7 +13,9 @@
 
 ## 📥 Installation and First Steps
 
-**Current version: 3.2.15.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
+**Current version: 3.2.16.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
+
+The restore button is available only when the current chat has a previous map to restore.
 
 1. In SillyTavern, open **Extensions → Install extension** (sometimes under extension management).
 2. Paste `https://github.com/AmbasaS2/map`, install, and reload the page.
@@ -427,7 +429,9 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ## 📥 설치 및 처음 사용하기
 
-**현재 버전: 3.2.15.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
+**현재 버전: 3.2.16.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
+
+현재 채팅에 복원할 직전 지도가 있을 때만 복원 버튼을 사용할 수 있습니다.
 
 1. SillyTavern의 **확장 프로그램 → 확장 설치** 메뉴를 엽니다. 버전에 따라 확장 관리 메뉴 안에 있을 수 있습니다.
 2. `https://github.com/AmbasaS2/map`을 붙여넣어 설치하고 새로고침합니다.

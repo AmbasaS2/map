@@ -27,7 +27,7 @@ const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
 const DEBUG_LOG_LIMIT = 40;
 const memoryDebugLogs = [];
-const EXTENSION_VERSION = '3.2.15';
+const EXTENSION_VERSION = '3.2.16';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -5550,7 +5550,9 @@ function refreshMapGenerationControls() {
     if (!isMapOverlayVisible()) return;
     const busy = Boolean(activeMapGeneration);
     document.querySelectorAll('#mma-window [data-action="refresh-all"], #mma-window [data-action="refresh-fresh"], #mma-window [data-action="refresh-location"], #mma-window [data-action="restore-previous-map"], #mma-window [data-action="discover"]').forEach(button => {
-        if (button.disabled !== busy) button.disabled = busy;
+        const disabled = busy || (button.dataset.action === 'restore-previous-map'
+            && !normalizePreviousMapSnapshot(getExistingMemory()?.previousMap));
+        if (button.disabled !== disabled) button.disabled = disabled;
         const ariaBusy = busy ? 'true' : 'false';
         if (button.getAttribute('aria-busy') !== ariaBusy) button.setAttribute('aria-busy', ariaBusy);
     });

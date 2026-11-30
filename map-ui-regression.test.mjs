@@ -23,6 +23,7 @@ test('native Chromium DOM: localized changes, font protection, marker identity, 
         part('const MARAUDER_SERIF_FONT', 'function applyThemeClass('),
         part("let visibleTrackedRouteKey = '';", 'function renderTrackedCard('),
         part('function isMapOverlayVisible()', 'function beginMapGeneration('),
+        part('function normalizePreviousMapSnapshot(', 'function createPreviousMapSnapshot('),
         part('function setupDebugHooks()', 'function setupOverlayDebugObserver('),
         part('function getViewportHeight()', 'function createRoot('),
         part('function closeMap(', 'function setBusy('),
@@ -174,6 +175,21 @@ async function localeTest() {
 }
 async function renderTest(nextTheme) {
     reset(nextTheme);
+    el('mma-window').insertAdjacentHTML('beforeend','<button data-action="restore-previous-map"></button><button data-action="refresh-all"></button>');
+    const restore = q('[data-action="restore-previous-map"]');
+    const refresh = q('[data-action="refresh-all"]');
+    refreshMapGenerationControls();
+    assert(restore.disabled && !refresh.disabled, 'Restore stayed enabled without a snapshot');
+    memory.previousMap = { map: memory.map };
+    refreshMapGenerationControls();
+    assert(!restore.disabled, 'Restore was disabled with a valid snapshot');
+    activeMapGeneration = {};
+    refreshMapGenerationControls();
+    assert(restore.disabled && refresh.disabled, 'Generation did not disable map controls');
+    activeMapGeneration = null;
+    memory.previousMap = null;
+    refreshMapGenerationControls();
+    assert(restore.disabled && !refresh.disabled, 'Generation completion re-enabled an unavailable restore');
     renderCanvas(memory);
     selectLocation('a',memory);
     const canvas = el('mma-map-canvas'), panel = el('mma-side-panel'), card = panel.firstElementChild;
