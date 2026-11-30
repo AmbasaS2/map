@@ -50,7 +50,9 @@ test('all static toast and loader notices have translations in each supported di
         '게임판을 새로 배치했습니다.', '현재 작전 구역의 위치 신호를 다시 확보했습니다.',
         '지도 새로고침이 완료되었습니다.', '이 장소만 다시 살피는 중...',
         '공용 수첩 저장소 오류', '공용 수첩 파일을 확인하지 못했습니다. 지도 데이터는 삭제되지 않았습니다.',
-        '공용 수첩 저장소 확인 중...'
+        '공용 수첩 저장소 확인 중...',
+        "변경 내용을 저장하지 못했습니다. 다시 저장하거나 다른 기기의 변경을 확인해 주세요.",
+        "인물 검색을 완료하지 못했습니다."
     ];
     for (const locale of supported) {
         const h = uiHarness(locale);
