@@ -13,7 +13,9 @@
 
 ## 📥 Installation and First Steps
 
-**Current version: 3.2.16.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
+**Current version: 3.2.17.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
+
+Quest cards display unavailable reward information in the interface language and keep authored reward text.
 
 The restore button is available only when the current chat has a previous map to restore.
 
@@ -429,7 +431,9 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ## 📥 설치 및 처음 사용하기
 
-**현재 버전: 3.2.16.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
+**현재 버전: 3.2.17.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
+
+퀘스트에 보상 정보가 없으면 UI 언어로 안내합니다. 입력된 보상 문구는 유지합니다.
 
 현재 채팅에 복원할 직전 지도가 있을 때만 복원 버튼을 사용할 수 있습니다.
 

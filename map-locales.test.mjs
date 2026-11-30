@@ -39,9 +39,19 @@ function uiHarness(locale) {
         between('function isKoreanMapLocale()', 'function getMapNarrativeLanguage(') +
         between('function localizeMapUiText(', 'const MAP_UI_TEXT_EXCLUSIONS') +
         between('function mapUserErrorMessage(', 'async function withLoader(') +
-        '\nreturn {localizeMapUiText,mapUiFormat,mapUserErrorMessage};'
+        between('function getEventRewardText(', 'function renderQuestReward(') +
+        '\nreturn {localizeMapUiText,mapUiFormat,mapUserErrorMessage,getEventRewardText};'
     )(() => locale, en, getMapUiDictionary, formatMapUiTemplate);
 }
+test('unavailable quest rewards use the UI language and keep authored text', () => {
+    for (const locale of supported) {
+        const h = uiHarness(locale);
+        const missing = h.localizeMapUiText('보상 정보 없음');
+        assert.equal(h.getEventRewardText({}), missing);
+        assert.equal(h.getEventRewardText({ reward: '보상 정보 없음' }), missing);
+        assert.equal(h.getEventRewardText({ possibleReward: '황동 인장' }), '황동 인장');
+    }
+});
 test('all static toast and loader notices have translations in each supported dictionary', () => {
     const fragments = [
         '지도 공용 수첩 저장소를 확인하지 못했습니다. 기존 데이터를 보호하기 위해 저장을 중단했습니다.',
