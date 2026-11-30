@@ -13,7 +13,7 @@
 
 ## 📥 Installation and First Steps
 
-**Current version: 3.2.17.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
+**Current version: 3.2.18.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
 
 Quest cards display unavailable reward information in the interface language and keep authored reward text.
 
@@ -50,7 +50,7 @@ Map follows the language selected in SillyTavern User Settings without an extra 
 Choose the API used to generate map content.
 
 - **Main API** — Uses the connection currently active in SillyTavern.
-- **Separate connection profile** — Uses a profile saved in Connection Manager exclusively for Map.
+- **Separate connection profile** — Uses a profile saved in Connection Manager exclusively for Map. Opening the settings or accessing the selector refreshes the list without reloading. If the saved profile is missing, Map retains the selection rather than switching to the main API.
 
 ### 🪄 Map Theme
 

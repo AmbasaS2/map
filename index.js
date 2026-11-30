@@ -27,7 +27,7 @@ const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
 const DEBUG_LOG_LIMIT = 40;
 const memoryDebugLogs = [];
-const EXTENSION_VERSION = '3.2.17';
+const EXTENSION_VERSION = '3.2.18';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -5364,16 +5364,18 @@ function findCmProfile(value) {
     return getConnectionManagerProfilesRaw().map(normalizeCmProfile).filter(Boolean).find(p => p.id === wanted || p.name === wanted) || null;
 }
 
-async function getSupportedConnectionProfilesForExtension() {
-    const Service = await getConnectionManagerRequestService();
-    if (Service?.getSupportedProfiles) {
-        try {
-            return Service.getSupportedProfiles().map(normalizeCmProfile).filter(Boolean);
-        } catch {
-            // fall through
-        }
+// The host already exposes its current profile list and synchronous filter.
+function getSupportedConnectionProfilesForExtension() {
+    try {
+        const context = stContext();
+        const raw = context?.extensionSettings?.connectionManager?.profiles;
+        if (!Array.isArray(raw)) return [];
+        const Service = context?.ConnectionManagerRequestService || globalThis.ConnectionManagerRequestService;
+        const profiles = Service?.getSupportedProfiles ? Service.getSupportedProfiles() : raw;
+        return Array.isArray(profiles) ? profiles.map(normalizeCmProfile).filter(Boolean) : [];
+    } catch {
+        return [];
     }
-    return getConnectionManagerProfilesRaw().map(normalizeCmProfile).filter(Boolean);
 }
 
 async function runSlash(command) {
@@ -5388,8 +5390,8 @@ function quoteSlashArg(value) {
     return `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
-async function getSavedConnectionProfiles() {
-    return await getSupportedConnectionProfilesForExtension();
+function getSavedConnectionProfiles() {
+    return getSupportedConnectionProfilesForExtension();
 }
 
 
@@ -9018,31 +9020,40 @@ function setupExtensionButtonInSettings() {
     block.querySelector('#mma-copy-debug')?.addEventListener('click', copyMapSettingsDebugDump);
     block.querySelector('#mma-clear-debug')?.addEventListener('click', clearMapSettingsDebugDump);
     block.querySelector('#mma-reset-character-notebook')?.addEventListener('click', openStoredCharacterNotebookResetPopup);
+    // Local UI access only: no profile watcher, timer or chat work.
+    block.querySelector('.inline-drawer-header')?.addEventListener('click', populateConnectionProfileSelect);
+    const profileSelect = block.querySelector('#mma-connection-profile');
+    profileSelect?.addEventListener('pointerdown', populateConnectionProfileSelect);
+    profileSelect?.addEventListener('focus', populateConnectionProfileSelect);
     populateConnectionProfileSelect();
 }
 
-async function populateConnectionProfileSelect() {
+function populateConnectionProfileSelect() {
     const select = document.getElementById('mma-connection-profile');
-    if (!select) return;
+    if (!select?.isConnected || !lifecycleEnabled) return;
     const settings = getSettings();
-    const epoch = lifecycleEpoch;
-    const profiles = await getSavedConnectionProfiles();
-    if (!lifecycleEnabled || epoch !== lifecycleEpoch || !select.isConnected) return;
-    const currentRaw = settings.connectionProfile || 'main';
-    const legacyProfile = profiles.find(p => p.id === currentRaw || p.name === currentRaw);
-    const current = currentRaw === 'main' ? 'main' : (legacyProfile?.id || 'main');
+    const profiles = getSavedConnectionProfiles();
+    const currentRaw = String(settings.connectionProfile || 'main');
+    const legacyProfile = profiles.find(p => p.id === currentRaw) || profiles.find(p => p.name === currentRaw);
+    const current = currentRaw === 'main' ? 'main' : (legacyProfile?.id || currentRaw);
 
-    select.innerHTML = `<option value="main">메인 API</option>${profiles.map(profile => `<option value="${escapeHtml(profile.id)}">${escapeHtml(profile.name)}</option>`).join('')}`;
-    select.value = current;
-
-    // Hydrating the profile selector is not a user change. Updating the in-memory
-    // value is enough here; the change handler above persists explicit selections.
-    // Avoiding a boot-time save prevents SillyTavern's "Settings not ready" warning.
-    if (settings.connectionProfile !== current) {
-        settings.connectionProfile = current;
+    const rows = [['main', localizeMapUiText('메인 API')], ...profiles.map(profile => [profile.id, profile.name])];
+    if (current !== 'main' && !rows.some(([id]) => id === current)) {
+        rows.push([current, mapUiFormat('profileNotFound', currentRaw)]);
     }
-}
+    const unchanged = select.options.length === rows.length
+        && rows.every(([id, name], index) => select.options[index].value === id && select.options[index].text === name);
+    if (!unchanged) select.replaceChildren(...rows.map(([id, name]) => {
+        const option = new Option(name, id);
+        option.dataset.mmaNoTranslate = '';
+        return option;
+    }));
+    if (select.value !== current) select.value = current;
 
+    // Migrate a known legacy name to its ID in memory only. Never reset a
+    // missing profile to the main API; its existing request path fails closed.
+    if (legacyProfile && settings.connectionProfile !== current) settings.connectionProfile = current;
+}
 
 function ensureExtensionsMenuButton() {
     void loadMapControlFont();
