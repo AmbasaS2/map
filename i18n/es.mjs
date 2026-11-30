@@ -341,5 +341,7 @@ export const UI = Object.freeze({
   "SillyTavern 로어북 활성화 기능을 사용할 수 없어 별도 프로필 요청을 중단했습니다.": "Se detuvo la solicitud del perfil independiente porque no está disponible la activación del lorebook de SillyTavern.",
   "ConnectionManagerRequestService를 찾지 못해 확장 전용 프로필 요청을 보낼 수 없습니다.": "No se puede enviar la solicitud del perfil dedicado porque ConnectionManagerRequestService no está disponible.",
   "주변 발견을 연결할 지도 정보가 없습니다.": "No hay datos del mapa para vincular los descubrimientos cercanos.",
-  "사용할 수 있는 구체적인 발견을 읽지 못했습니다.": "No se pudo leer ningún descubrimiento concreto utilizable."
+  "사용할 수 있는 구체적인 발견을 읽지 못했습니다.": "No se pudo leer ningún descubrimiento concreto utilizable.",
+    "변경 내용을 저장하지 못했습니다. 다시 저장하거나 다른 기기의 변경을 확인해 주세요.": "No se pudieron guardar los cambios. Vuelve a guardar o comprueba los cambios en otro dispositivo.",
+    "인물 검색을 완료하지 못했습니다.": "No se pudo completar la búsqueda de la persona.",
 });
