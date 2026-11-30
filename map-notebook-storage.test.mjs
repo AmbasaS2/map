@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import {
     notebookPath, INDEX_PATH, readNotebookIndex, writeNotebookIndex,
     readNotebookSnapshot, writeNotebookSnapshot, backupLegacyNotebooks,
-    readNotebookBackup,
+    readNotebookBackup, findExistingNotebookKeys,
 } from './map-notebook-storage.mjs';
 
 const root=dirname(fileURLToPath(import.meta.url));
@@ -88,13 +88,15 @@ function makeController(settings,server,options={}) {
     const diagnostics=[];
     const sandbox={
         saveMemoryQueue:Promise.resolve(),
+        lifecycleEnabled:true,lifecycleEpoch:0,resettingNotebookKeys:new Set(),pendingNotebookWrites:new Map(),
+        cancelAuxiliaryJobs:()=>{},clone:structuredClone,
         setTimeout:(fn,delay)=>setTimeout(fn,Math.min(delay,8)),
         fetch:server.fetchMock,
         // Fast-forward bounded backoff in tests while preserving async turns.
         setTimeout:done=>queueMicrotask(done),
         getSettings:()=>settings,stContext:()=>headers,
         readNotebookIndex,writeNotebookIndex,readNotebookSnapshot,
-        writeNotebookSnapshot,backupLegacyNotebooks,readNotebookBackup,
+        writeNotebookSnapshot,backupLegacyNotebooks,readNotebookBackup,findExistingNotebookKeys,
         getExistingMemory:()=>null,attachedNotebookMemories:new WeakSet(),
         attachCharacterNotebook:()=>{},syncExtensionPrompt:()=>{},
         getCurrentCharacterKey:()=> 'Remus',
@@ -285,6 +287,7 @@ function saveHarness(controller,server,memory) {
     const sandbox={
         Promise,
         saveMemoryQueue:Promise.resolve(),saveMemorySequence:0,
+        lifecycleEnabled:true,lifecycleEpoch:0,resettingNotebookKeys:new Set(),pendingNotebookWrites:new Map(),
         METADATA_KEY:'marauders_map_state',
         safeContext:()=>context,stContext:()=>context,getStableChatSignature:()=> 'chat-A',
         ensureNotebookStorage:()=>controller.ensureNotebookStorage(),
@@ -327,8 +330,9 @@ test('real Map save pipeline writes the one affected character file, not the com
     assert.equal(h.savedSettings,0,'full SillyTavern settings writer is never called here');
     assert.equal((await readNotebookSnapshot('Remus',headers)).notebook.managedItems[0].title,'new');
     const calls=server.actions.slice(before);
-    assert.equal(calls.filter(call=>call.url==='/api/files/upload').length,1,
-        'only one character file is uploaded');
+    assert.equal(calls.filter(call=>call.url==='/api/files/upload').length,2,
+        'one character file and one verified immutable recovery copy are uploaded');
+    assert.ok([...server.files.keys()].some(path=>path.includes('map-notebook-recovery-')));
     assert.deepEqual(memory.previousMap,{map:{locations:[{id:'old'}]}},
         'map rollback snapshot must not change');
 });

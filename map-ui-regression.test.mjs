@@ -37,7 +37,7 @@ const ENGLISH_UI = { '닫기': 'Close', '검색': 'Search', '수첩': 'Notebook'
 const getMapUiDictionary = () => ENGLISH_UI;
 const formatMapUiTemplate = (locale, key, value) => key === 'routeLegend' ? '👣 ' + value : value;
 let locale = 'ko-kr', theme = 'modern', activeMapGeneration = null, mapResizeState = null, activeMapConfirmation = null;
-let saves = 0, memory, fullViewCalls = 0;
+let saves = 0, memory, fullViewCalls = 0, debugHookController = null;
 const getCurrentLocale = () => locale;
 const getThemeKey = () => theme;
 const isModernTheme = () => theme === 'modern';
@@ -61,6 +61,8 @@ const renderDiscoveryListPanel = () => { document.getElementById('mma-side-panel
 const pushDebugLog = () => {};
 const toast = () => {};
 const cancelActiveMapGeneration = () => {};
+const cancelAuxiliaryJobs = () => {};
+const hideActiveMapLoaders = () => {};
 const updateDiscoveryHistoryOutcome = () => {};
 const requestDiscoveryGeneration = () => {};
 const handleFootstepClick = () => {};
