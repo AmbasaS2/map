@@ -94,17 +94,18 @@ function validIndex(value) {
         || new Set(value.keys).size!==value.keys.length
         || (value.backup!==undefined && typeof value.backup!=='string'))
         throw Error('Invalid map notebook index');
-    return {format:INDEX_FORMAT,keys:[...value.keys],backup:String(value.backup||'')};
+    if (value.ambiguousLegacyKeys !== undefined && (!Array.isArray(value.ambiguousLegacyKeys) || value.ambiguousLegacyKeys.some(key => typeof key !== 'string' || !key))) throw Error('Invalid legacy notebook owner quarantine');
+    return {format:INDEX_FORMAT,keys:[...value.keys],backup:String(value.backup||''), ...(value.ambiguousLegacyKeys?.length ? {ambiguousLegacyKeys:[...new Set(value.ambiguousLegacyKeys)].sort()} : {})};
 }
 export async function readNotebookIndex(context) {
     const value=await read(INDEX_PATH,context);
     return value===null ? null : validIndex(value);
 }
-export async function writeNotebookIndex(keys,backup,context) {
+export async function writeNotebookIndex(keys,backup,context,options={}) {
     return await withWriteLock('index', async () => {
         // Read latest registrations, not the calling tab's old index.
         const prior = await readNotebookIndex(context);
-        const value=validIndex({format:INDEX_FORMAT,keys:[...new Set([...(prior?.keys || []), ...keys])].sort(),backup:backup || prior?.backup || ''});
+        const value=validIndex({format:INDEX_FORMAT,keys:[...new Set([...(prior?.keys || []), ...keys])].sort(),backup:backup || prior?.backup || '',ambiguousLegacyKeys:[...(prior?.ambiguousLegacyKeys || []), ...(options.ambiguousLegacyKeys || [])]});
         await write(INDEX_PATH,value,context);
         return value;
     });
@@ -143,7 +144,7 @@ export async function writeNotebookSnapshot(key,notebook,expectedRevision,contex
     const captured = JSON.parse(JSON.stringify(notebook));
     return await withWriteLock(notebookPath(key), async () => {
         const prior=await readNotebookSnapshot(key,context);
-        if((prior?.revision || 0)!==expectedRevision)
+        if((prior?.revision || 0)!==expectedRevision || (Object.hasOwn(options,'expectedNotebook') && !equal(prior?.notebook || null, options.expectedNotebook || null)))
             throw Error('Map notebook changed on another device. Refusing stale overwrite: '+key);
         const value={format:NOTEBOOK_FORMAT,key,revision:expectedRevision+1,
             savedAt:new Date().toISOString(),notebook:captured};
