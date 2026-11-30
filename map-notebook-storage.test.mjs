@@ -88,7 +88,7 @@ function makeController(settings,server,options={}) {
     const diagnostics=[];
     const sandbox={
         saveMemoryQueue:Promise.resolve(),
-        lifecycleEnabled:true,lifecycleEpoch:0,resettingNotebookKeys:new Set(),
+        lifecycleEnabled:true,lifecycleEpoch:0,resettingNotebookKeys:new Set(),pendingNotebookWrites:new Map(),
         cancelAuxiliaryJobs:()=>{},clone:structuredClone,
         setTimeout:(fn,delay)=>setTimeout(fn,Math.min(delay,8)),
         fetch:server.fetchMock,
