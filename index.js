@@ -27,7 +27,7 @@ const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
 const DEBUG_LOG_LIMIT = 40;
 const memoryDebugLogs = [];
-const EXTENSION_VERSION = '3.2.16';
+const EXTENSION_VERSION = '3.2.17';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -7979,7 +7979,8 @@ function getEventDisplayLocationName(event, location = null) {
 }
 
 function getEventRewardText(event) {
-    return String(event?.reward || event?.possibleReward || event?.outcome || '보상 정보 없음').trim();
+    const reward = String(event?.reward || event?.possibleReward || event?.outcome || '').trim();
+    return reward && reward !== '보상 정보 없음' ? reward : localizeMapUiText('보상 정보 없음');
 }
 
 function renderQuestReward(event) {
