@@ -106,5 +106,6 @@ test('legacy memory migrations, rollback, and notebook saves remain untouched', 
     assert.match(source, /function restorePreviousMap\(/);
     assert.match(source, /const sharedNotebookChanged = persistCharacterNotebook\(memory\)/);
     assert.match(source, /await saveSillyTavernSettings\(\)/);
-    assert.match(source, /if \(typeof ctx\.saveMetadata === 'function'\) await ctx\.saveMetadata\(\)/);
+    assert.match(source, /const save = ctx\.saveMetadata \|\| ctx\.saveChatMetadata/);
+    assert.match(source, /if \(await save\.call\(ctx\) === false\)/);
 });
