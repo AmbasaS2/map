@@ -5,7 +5,7 @@ import { ENGLISH_UI } from './i18n/en.js';
 import { getMapUiDictionary, formatMapUiTemplate } from './i18n/ui.mjs';
 import { auditMapFacts, buildSourceFactContract } from './map-fact-audit.mjs';
 import { readNotebookIndex, writeNotebookIndex, readNotebookSnapshot, writeNotebookSnapshot,
-    backupLegacyNotebooks, readNotebookBackup } from './map-notebook-storage.mjs';
+    backupLegacyNotebooks, readNotebookBackup, findExistingNotebookKeys } from './map-notebook-storage.mjs';
 
 /*
  * 지도 — SillyTavern UI Extension
@@ -170,8 +170,14 @@ let appLifecycleHandlers = [];
 let chatChangedHooked = false;
 let generationPromptHooked = false;
 let lastKnownChatSignature = '';
-let profileSwitchDepth = 0;
-let suppressChatChangeUntil = 0;
+let lastKnownChatMetadata = null;
+let lifecycleEpoch = 0;
+let debugHookController = null;
+let preloadHandle = null;
+let preloadUsesIdle = false;
+let promptSyncTimer = null;
+const pendingNotebookWrites = new Map();
+const resettingNotebookKeys = new Set();
 let mapResizeState = null;
 // Serialize metadata writes so fast consecutive UI actions cannot finish out of order.
 let saveMemoryQueue = Promise.resolve();
@@ -193,35 +199,24 @@ let notebookStorageInit = null;
 let notebookStorageNoticeShown = false;
 
 
-function shouldIgnoreChatChanged() {
-    return profileSwitchDepth > 0 || Date.now() < suppressChatChangeUntil;
-}
-
-function markProfileSwitchSuppression(ms = 2500) {
-    suppressChatChangeUntil = Math.max(suppressChatChangeUntil, Date.now() + ms);
-}
-
 function getStableChatSignature() {
-    try {
-        const ctx = safeContext();
-        const id = ctx?.chatId;
-        if (typeof id === 'string' && id.trim()) return `chatId:${id.trim()}`;
-        if (typeof id === 'number' && Number.isFinite(id)) return `chatId:${id}`;
-        return '';
-    } catch {
-        return '';
-    }
+    const ctx = safeContext();
+    const id = ctx?.chatId;
+    if (typeof id !== 'string' && typeof id !== 'number') return '';
+    if (!String(id).trim()) return '';
+    return JSON.stringify([getCurrentCharacterKey(), String(id)]);
 }
 
 function rememberCurrentChatSignature() {
     const signature = getStableChatSignature();
-    if (signature) lastKnownChatSignature = signature;
+    lastKnownChatSignature = signature;
+    lastKnownChatMetadata = safeContext()?.chatMetadata || null;
     return signature;
 }
 
 function assertChatSignatureUnchanged(startSignature, operation = 'request') {
     const endSignature = getStableChatSignature();
-    if (startSignature && endSignature && startSignature !== endSignature) {
+    if (!lifecycleEnabled || !startSignature || startSignature !== endSignature) {
         pushDebugLog(`${operation}.cancelled.chat_changed`, '요청 중 채팅이 바뀌어 결과를 저장하지 않았습니다.', {
             startChatSignature: startSignature,
             endChatSignature: endSignature,
@@ -232,7 +227,7 @@ function assertChatSignatureUnchanged(startSignature, operation = 'request') {
 
 function assertMapSnapshotUnchanged(startMap, operation = 'request', footstepSnapshot = null) {
     const currentMap = ensureMemory().map;
-    let changed = Boolean(startMap && currentMap !== startMap);
+    let changed = currentMap !== startMap;
     if (!changed && footstepSnapshot) {
         const live = currentMap?.footsteps?.find(item => String(item.id) === String(footstepSnapshot.id));
         changed = !live
@@ -250,7 +245,7 @@ function assertMapStateUnchanged(startMap, startRevision, operation = 'request')
     const memory = ensureMemory();
     const currentRevision = String(memory.mapRevision || '');
     const expectedRevision = String(startRevision || '');
-    if (memory.map === startMap && currentRevision === expectedRevision) return;
+    if (lifecycleEnabled && memory.map === startMap && currentRevision === expectedRevision) return;
     pushDebugLog(`${operation}.cancelled.map_changed`, '요청 중 지도가 갱신되어 이전 지도 기준 결과를 저장하지 않았습니다.', {
         expectedRevision,
         currentRevision,
@@ -468,14 +463,14 @@ function clearMapSettingsDebugDump() {
 
 
 function setupDebugHooks() {
-    // Quiet runtime: do not hook global window errors/rejections or beforeunload for debug logging.
-    // Keep only harmless cleanup/viewport handlers needed by the map UI.
-    if (globalThis.__mmaDebugHooksInstalled) return;
-    globalThis.__mmaDebugHooksInstalled = true;
+    if (debugHookController) return;
+    debugHookController = new AbortController();
+    const { signal } = debugHookController;
     window.addEventListener('pagehide', () => {
         cancelActiveMapGeneration('page hidden');
+        cancelAuxiliaryJobs('page hidden');
         if (mapResizeState) endMapResize();
-    });
+    }, { signal });
     window.visualViewport?.addEventListener?.('resize', () => {
         if (!isMapOverlayVisible()) return;
         const canvas = document.getElementById('mma-map-canvas');
@@ -484,7 +479,7 @@ function setupDebugHooks() {
             const max = Math.max(240, Math.round(getViewportHeight() - rect.top - 18));
             if (rect.height > max) applyMapCanvasHeight(canvas, max, max, rememberMapCanvasBaseHeight(canvas, rect));
         }
-    });
+    }, { signal });
 }
 
 function setupOverlayDebugObserver() {
@@ -751,6 +746,23 @@ async function verifyNotebookSettingsCleanup(legacy, backup) {
     throw new Error('settings.json 저장이 지연되거나 확인되지 않았습니다 (' + lastState + '). 기존 자료를 유지합니다.');
 }
 
+// Resolve old lossy owner keys only when exactly one currently known owner
+// matches. Never distribute an ambiguous notebook to multiple characters.
+function knownNotebookIdentities(ctx) {
+    const characters = Array.isArray(ctx?.characters) ? ctx.characters : [];
+    const groups = Array.isArray(ctx?.groups) ? ctx.groups : [];
+    return [
+        ...characters.filter(character => character?.avatar).map(character => ({
+            key: getCharacterKeyForRecord(character),
+            legacy: getLegacyCharacterKeyForRecord(character),
+        })),
+        ...groups.filter(group => group?.id != null).map(group => ({
+            key: stableOwnerKey('group', String(group.id)),
+            legacy: getLegacyCharacterKeyForRecord(null, group.name || String(group.id)),
+        })),
+    ];
+}
+
 async function initializeNotebookStorage() {
     if (notebookFilesReady) return true;
     const settings = getSettings();
@@ -793,6 +805,12 @@ async function initializeNotebookStorage() {
             index = await writeNotebookIndex([...index.keys,...missing],backup,ctx);
         }
     }
+    const identities = knownNotebookIdentities(ctx);
+    const recognizedKeys = identities.flatMap(item => [item.key, item.legacy]).filter(key => !index.keys.includes(key));
+    if (recognizedKeys.length) {
+        const recovered = await findExistingNotebookKeys(recognizedKeys, ctx);
+        if (recovered.length) index = await writeNotebookIndex([...index.keys, ...recovered], index.backup, ctx);
+    }
     const cache = Object.create(null);
     const revisions = Object.create(null);
     const snapshots = await mapNotebookBatches(index.keys, async key=>{
@@ -821,6 +839,30 @@ async function initializeNotebookStorage() {
                 throw new Error('수첩 파일 누락, 기존 설정 유지: '+key);
         }
     }
+    // Preserve the old files and their index entries as recovery originals.
+    // Copy only an unambiguous owner once; an existing v2 file (including a
+    // reset tombstone) is always authoritative and must never be overwritten.
+    const legacyOwners = new Map();
+    for (const identity of identities) {
+        const owners = legacyOwners.get(identity.legacy) || new Set();
+        owners.add(identity.key);
+        legacyOwners.set(identity.legacy, owners);
+    }
+    const migrated = [];
+    for (const {key,legacy: oldKey} of identities) {
+        if (legacyOwners.get(oldKey)?.size !== 1 || !cache[oldKey] || cache[key]) continue;
+        const source = clone(cache[oldKey]);
+        const existing = await readNotebookSnapshot(key, ctx);
+        if (existing) {
+            cache[key] = existing.notebook;
+            revisions[key] = existing.revision;
+        } else {
+            revisions[key] = await writeNotebookSnapshot(key, source, 0, ctx);
+            cache[key] = source;
+        }
+        migrated.push(key);
+    }
+    if (migrated.length) index = await writeNotebookIndex([...index.keys,...migrated],index.backup,ctx);
     notebookFiles=cache;
     notebookFileRevisions=revisions;
     notebookFileIndex=index;
@@ -843,12 +885,12 @@ async function initializeNotebookStorage() {
     } else if (!completed) {
         saveSettings();
     }
-    const memory=getExistingMemory();
+    const memory=lifecycleEnabled ? getExistingMemory() : null;
     if (memory) {
         attachedNotebookMemories.delete(memory);
         attachCharacterNotebook(memory);
     }
-    syncExtensionPrompt({createMemory:false,preferAttached:true});
+    if (lifecycleEnabled) syncExtensionPrompt({createMemory:false,preferAttached:true});
     return true;
 }
 
@@ -875,7 +917,9 @@ async function writeCurrentNotebookFile(key) {
     if (!notebookFilesReady) throw Error('지도 공용 수첩 파일 저장소가 준비되지 않았습니다.');
     const snapshot=notebookFiles[key];
     if (!snapshot) return false;
-    const revision=await writeNotebookSnapshot(key,snapshot,notebookFileRevisions[key] || 0,stContext());
+    const revision=await writeNotebookSnapshot(key,snapshot,notebookFileRevisions[key] || 0,stContext(),{
+        recoverable:true, onRecovery:path=>pushDebugLog('notebook.recovery.saved','Verified recovery file: '+path),
+    });
     notebookFileRevisions[key]=revision;
     if (!notebookFileIndex.keys.includes(key)) {
         notebookFileIndex=await writeNotebookIndex([...notebookFileIndex.keys,key],
@@ -976,7 +1020,9 @@ function mapControlIcon(name, fallback = '') {
 async function loadMapControlFont() {
     try {
         if (!document.fonts) return;
+        const epoch = lifecycleEpoch;
         const faces = await document.fonts.load('900 1em "Font Awesome 6 Free"', '\uf05b');
+        if (!lifecycleEnabled || epoch !== lifecycleEpoch) return;
         document.body.classList.toggle('mma-control-font-ready', faces.some(face => face.status === 'loaded'));
     } catch { /* Keep the visible fallback if the host font is unavailable. */ }
 }
@@ -1153,22 +1199,29 @@ function isMarauderTheme() {
     return getThemeKey() === 'marauder';
 }
 
-function getCharacterKeyForRecord(character, fallback = 'default-character') {
+function getLegacyCharacterKeyForRecord(character, fallback = 'default-character') {
     const source = String(character?.avatar || character?.name || fallback || 'default-character');
     const comparable = source.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
     if (/[a-z0-9가-힣]/i.test(comparable)) return safeId(source, 'character');
     return 'character-u-' + Array.from(source.normalize('NFC'), ch => ch.codePointAt(0).toString(16)).join('-');
 }
 
+// Encode the exact owner identity (including case, spaces and Unicode).
+// The storage module hashes this key only for its ASCII on-disk filename.
+function stableOwnerKey(kind, source) {
+    return kind + '-v2-' + Array.from(String(source), ch => ch.codePointAt(0).toString(16)).join('-');
+}
+
+function getCharacterKeyForRecord(character, fallback = 'default-character') {
+    return stableOwnerKey('character', character?.avatar || character?.name || fallback || 'default-character');
+}
+
 function getCurrentCharacterKey() {
-    try {
-        const ctx = stContext();
-        const id = ctx.characterId;
-        const char = Number.isInteger(id) || (typeof id === 'string' && /^\d+$/.test(id)) ? ctx.characters?.[id] : null;
-        return getCharacterKeyForRecord(char, ctx.name2 || ctx.characterId || 'default-character');
-    } catch {
-        return 'character-default';
-    }
+    const ctx = safeContext();
+    if (ctx?.groupId != null && String(ctx.groupId) !== '') return stableOwnerKey('group', String(ctx.groupId));
+    const id = ctx?.characterId;
+    const char = /^\d+$/.test(String(id ?? '')) ? ctx.characters?.[Number(id)] : null;
+    return getCharacterKeyForRecord(char, ctx?.name2 || id || 'default-character');
 }
 
 function createEmptyNotebook() {
@@ -1428,6 +1481,7 @@ async function restorePreviousMap() {
     }
 
     const memory = ensureMemory();
+    const prior = {map:memory.map, mapRevision:memory.mapRevision, discoveries:clone(memory.discoveries), selectedLocationId:memory.selectedLocationId, generatedAt:memory.generatedAt, lastAction:memory.lastAction, previousMap:memory.previousMap};
     const snapshot = normalizePreviousMapSnapshot(memory.previousMap);
     if (!snapshot) {
         toast(isModernTheme() ? '복원할 직전 위치 신호 기록이 없습니다.' : '되돌릴 직전 지도가 없습니다.', 'info');
@@ -1444,7 +1498,12 @@ async function restorePreviousMap() {
     // toggled back and forth or accidentally become a cross-chat history.
     memory.previousMap = null;
 
-    await saveMemory(memory);
+    const restoredRevision = memory.mapRevision;
+    if (!await saveMemory(memory)) {
+        if (getExistingMemory() === memory && memory.mapRevision === restoredRevision) Object.assign(memory, prior);
+        return false;
+    }
+    if (!lifecycleEnabled || getExistingMemory() !== memory) return false;
     syncExtensionPrompt();
     renderMapView();
     toast(isModernTheme() ? '직전 위치 신호 기록을 복원했습니다.' : '직전 지도로 되돌렸습니다.', 'success');
@@ -1470,8 +1529,8 @@ function getCharacterNotebook(settings = getSettings(), key = getCurrentCharacte
 
 function getSharedNotebookResetToken(settings = getSettings(), key = getCurrentCharacterKey()) {
     const resets = settings?.characterNotebookResets;
-    if (!resets || typeof resets !== 'object' || Array.isArray(resets)) return '';
-    return String(resets[key] || '');
+    if (!resets || typeof resets !== 'object' || Array.isArray(resets)) return String(notebookFilesReady ? notebookFiles[key]?.resetToken || '' : '');
+    return String(resets[key] || (notebookFilesReady ? notebookFiles[key]?.resetToken : '') || '');
 }
 
 function createSharedNotebookResetToken() {
@@ -1529,7 +1588,17 @@ function attachCharacterNotebook(memory) {
     const resetChanged = Boolean(resetToken && String(memory.sharedNotebookResetAt || '') !== resetToken);
     if (resetChanged) clearSharedNotebookData(memory);
 
-    const mayMigrateChatCopy = !resetChanged && notebookHasData(memory) && (
+    const oldKey = String(memory.sharedNotebookKey || '');
+    const matchingOldOwners = knownNotebookIdentities(safeContext()).filter(item => item.legacy === oldKey);
+    const foreignOrAmbiguous = Boolean(oldKey && oldKey !== key &&
+        (matchingOldOwners.length !== 1 || matchingOldOwners[0].key !== key));
+    if (foreignOrAmbiguous && notebookHasData(memory) && !memory.legacySharedNotebookBackup) {
+        // Retain the old chat copy without injecting or assigning it to the
+        // wrong owner. Existing server files remain intact as well.
+        memory.legacySharedNotebookBackup = { key: oldKey, data: cloneSharedNotebookData(memory) };
+        scheduleSharedNotebookMigrationSave(memory);
+    }
+    const mayMigrateChatCopy = !resetChanged && !foreignOrAmbiguous && notebookHasData(memory) && (
         !notebook || (!notebookFilesReady && memory.sharedNotebookKey !== key)
     );
 
@@ -1567,7 +1636,8 @@ function attachCharacterNotebook(memory) {
 function persistCharacterNotebook(memory) {
     if (!memory || typeof memory !== 'object') return false;
     const settings = getSettings();
-    const key = memory.sharedNotebookKey || getCurrentCharacterKey();
+    const key = getCurrentCharacterKey();
+    if (memory.sharedNotebookKey && memory.sharedNotebookKey !== key) throw new Error('지도 수첩의 캐릭터가 현재 채팅과 일치하지 않습니다.');
     const resetToken = getSharedNotebookResetToken(settings, key);
     const { notebook: storedNotebook } = getCharacterNotebook(settings, key);
     const before = attachedNotebookFingerprints.has(memory)
@@ -1718,12 +1788,13 @@ function saveMemory(memoryArg = null) {
     const contextAtQueue = safeContext();
     const metadataAtQueue = contextAtQueue?.chatMetadata || null;
     const chatSignatureAtQueue = getStableChatSignature();
+    const epochAtQueue = lifecycleEpoch;
     const sequence = ++saveMemorySequence;
 
     const write = async () => {
         try {
             const currentContext = safeContext();
-            if (!currentContext || (metadataAtQueue && currentContext.chatMetadata !== metadataAtQueue)) {
+            if (!lifecycleEnabled || epochAtQueue !== lifecycleEpoch || !currentContext || !metadataAtQueue || currentContext.chatMetadata !== metadataAtQueue) {
                 pushDebugLog('memory.save.skipped.chatChanged', '채팅이 바뀌어 이전 채팅의 저장 작업을 건너뛰었습니다.', { sequence });
                 return false;
             }
@@ -1732,7 +1803,7 @@ function saveMemory(memoryArg = null) {
                 return false;
             }
             const currentSignature = getStableChatSignature();
-            if (chatSignatureAtQueue && currentSignature && chatSignatureAtQueue !== currentSignature) {
+            if (!chatSignatureAtQueue || chatSignatureAtQueue !== currentSignature) {
                 pushDebugLog('memory.save.skipped.chatChanged', '채팅 서명이 바뀌어 이전 채팅의 저장 작업을 건너뛰었습니다.', {
                     sequence,
                     queuedFor: chatSignatureAtQueue,
@@ -1743,8 +1814,8 @@ function saveMemory(memoryArg = null) {
 
             await ensureNotebookStorage();
             const resumed = safeContext();
-            if (!resumed || (metadataAtQueue && resumed.chatMetadata !== metadataAtQueue) ||
-                (chatSignatureAtQueue && getStableChatSignature() !== chatSignatureAtQueue)) {
+            if (!lifecycleEnabled || epochAtQueue !== lifecycleEpoch || !resumed || resumed.chatMetadata !== metadataAtQueue ||
+                getStableChatSignature() !== chatSignatureAtQueue || (memoryArg && resumed.chatMetadata?.[METADATA_KEY] !== memoryArg)) {
                 pushDebugLog('memory.save.skipped.chatChanged','수첩 파일 확인 중 채팅이 변경되어 저장을 건너뛰었습니다.', {sequence});
                 return false;
             }
@@ -1753,13 +1824,15 @@ function saveMemory(memoryArg = null) {
             // ensureMemory() here can reattach an older notebook copy over a
             // just-edited array before persistence.
             const memory = memoryArg || ctx.chatMetadata?.[METADATA_KEY] || ensureMemory();
-            const notebookKey = memory.sharedNotebookKey || getCurrentCharacterKey();
+            const notebookKey = getCurrentCharacterKey();
+            if (resettingNotebookKeys.has(notebookKey) || (memory.sharedNotebookKey && memory.sharedNotebookKey !== notebookKey)) return false;
             const { notebook: previousNotebook } = getCharacterNotebook(getSettings(), notebookKey);
             const previousCopy = previousNotebook ? clone(previousNotebook) : null;
             const beforeFingerprint = attachedNotebookFingerprints.get(memory);
             const sharedNotebookChanged = persistCharacterNotebook(memory);
             // Commit one verified character file, not all SillyTavern settings.
             if (sharedNotebookChanged) {
+                pendingNotebookWrites.set(notebookKey, previousCopy);
                 try {
                     await writeCurrentNotebookFile(notebookKey);
                 } catch (error) {
@@ -1767,16 +1840,19 @@ function saveMemory(memoryArg = null) {
                     else delete notebookFiles[notebookKey];
                     if (beforeFingerprint === undefined) attachedNotebookFingerprints.delete(memory);
                     else attachedNotebookFingerprints.set(memory,beforeFingerprint);
-                    toast('공용 수첩 파일 저장에 실패했습니다. 변경 내용을 보호하려면 다른 기기를 확인하고 다시 저장해 주세요.','error');
                     throw error;
+                } finally {
+                    pendingNotebookWrites.delete(notebookKey);
                 }
-                if (safeContext()?.chatMetadata !== ctx.chatMetadata || getStableChatSignature() !== currentSignature) {
+                if (!lifecycleEnabled || epochAtQueue !== lifecycleEpoch || safeContext()?.chatMetadata !== metadataAtQueue || getStableChatSignature() !== currentSignature) {
                     pushDebugLog('memory.save.skipped.chatChanged', '수첩 저장 중 채팅이 변경되었습니다.', { sequence });
                     return false;
                 }
             }
-            if (typeof ctx.saveMetadata === 'function') await ctx.saveMetadata();
-            else if (typeof ctx.saveChatMetadata === 'function') await ctx.saveChatMetadata();
+            const save = ctx.saveMetadata || ctx.saveChatMetadata;
+            if (typeof save !== 'function') throw new Error('Chat metadata save API unavailable');
+            if (await save.call(ctx) === false) throw new Error('Chat metadata save was rejected');
+            if (!lifecycleEnabled || epochAtQueue !== lifecycleEpoch || safeContext()?.chatMetadata !== metadataAtQueue || getStableChatSignature() !== currentSignature) return false;
             pushDebugLog('memory.save.success', sharedNotebookChanged
                 ? '지도 메모리와 변경된 캐릭터 공용 수첩을 저장했습니다.'
                 : '지도 메모리만 저장했습니다. 캐릭터 공용 수첩은 변경되지 않았습니다.', {
@@ -1794,6 +1870,7 @@ function saveMemory(memoryArg = null) {
         } catch (error) {
             pushDebugLog('memory.save.error', '메모리 저장 실패', { sequence, error: serializeForDebug(error) });
             console.warn('[MarauderMap] 메모리 저장 실패:', error);
+            if (lifecycleEnabled && epochAtQueue === lifecycleEpoch && getStableChatSignature() === chatSignatureAtQueue) toast('변경 내용을 저장하지 못했습니다. 다시 저장하거나 다른 기기의 변경을 확인해 주세요.', 'error');
             return false;
         }
     };
@@ -8445,32 +8522,23 @@ function buildExtensionPrompt(memory = null) {
 }
 
 function readSavedInjectionContext(ctx, preferAttached = false) {
-    if (!getStableChatSignature()) return null;
+    if (!lifecycleEnabled || !notebookFilesReady || !getStableChatSignature()) return null;
     const settings = ctx.extensionSettings?.[MODULE_NAME] || {};
     const key = getCurrentCharacterKey();
     const resetToken = getSharedNotebookResetToken(settings, key);
-    const memory = getExistingMemory();
-    if (preferAttached && memory && attachedNotebookMemories.has(memory)
-        && memory.sharedNotebookKey === key && String(memory.sharedNotebookResetAt || '') === resetToken) {
-        return memory;
-    }
-    const { notebook } = getCharacterNotebook(settings, key);
-    if (notebook && (!resetToken || String(notebook.resetToken || '') === resetToken)) return notebook;
-    if (resetToken && String(memory?.sharedNotebookResetAt || '') !== resetToken) return null;
-    // Older ST string IDs used the character name. Some names yielded a
-    // random key. Use only the copy carried by this chat in those cases.
-    const legacyNameKey = getCharacterKeyForRecord(null, ctx.name2 || ctx.characterId);
-    if (memory?.sharedNotebookKey && memory.sharedNotebookKey !== key
-        && memory.sharedNotebookKey !== legacyNameKey
-        && !/^character-[a-z0-9]{6}$/.test(memory.sharedNotebookKey)) return null;
-    return memory;
+    // Only persisted shared data may influence the RP. During a write use
+    // its previous verified copy, not the optimistic cache or chat copy.
+    const notebook = pendingNotebookWrites.has(key)
+        ? pendingNotebookWrites.get(key)
+        : getCharacterNotebook(settings, key).notebook;
+    return notebook && (!resetToken || String(notebook.resetToken || '') === resetToken) ? notebook : null;
 }
 
 function syncExtensionPrompt(options = {}) {
+    if (!lifecycleEnabled) return;
     try {
         const ctx = stContext();
-        const createMemory = options?.createMemory !== false;
-        const memory = createMemory ? ensureMemory() : readSavedInjectionContext(ctx, options.preferAttached);
+        const memory = readSavedInjectionContext(ctx, options.preferAttached);
         const prompt = memory ? buildExtensionPrompt(memory) : '';
         if (typeof ctx.setExtensionPrompt === 'function') {
             const promptTypes = ctx.extension_prompt_types || globalThis.extension_prompt_types || {};
@@ -8489,11 +8557,12 @@ function syncExtensionPrompt(options = {}) {
     }
 }
 
-function syncSelectionBeforeGeneration(type) {
-    if (type === 'quiet') return;
-    // ST can clear prompt slots while reopening a chat. Resolve the active
-    // selection again before it assembles the request, without saving anything.
-    syncExtensionPrompt({ createMemory: false, preferAttached: true });
+async function syncSelectionBeforeGeneration(type) {
+    if (!lifecycleEnabled || type === 'quiet' || !getStableChatSignature()) return;
+    const epoch = lifecycleEpoch;
+    const signature = getStableChatSignature();
+    try { await ensureNotebookStorage(); } catch { /* fail closed */ }
+    if (lifecycleEnabled && epoch === lifecycleEpoch && signature === getStableChatSignature()) syncExtensionPrompt({createMemory:false});
 }
 
 function renderMemoryPanel() {
@@ -8563,6 +8632,7 @@ function getStoredCharacterNotebookEntries() {
 
     const context = safeContext();
     const currentKey = getCurrentCharacterKey();
+    const identities = knownNotebookIdentities(context);
     const namesByKey = new Map();
     const characters = Array.isArray(context?.characters) ? context.characters : [];
     characters.forEach((character, index) => {
@@ -8574,7 +8644,8 @@ function getStoredCharacterNotebookEntries() {
         if (currentName && currentName !== '{{char}}') namesByKey.set(currentKey, currentName);
     }
 
-    return Object.keys(notebooks).filter(key => notebookHasData(notebooks[key])).map(key => {
+    const archived = new Set(identities.filter(item => identities.filter(other => other.legacy === item.legacy).length === 1 && Object.hasOwn(notebooks,item.key)).map(item=>item.legacy));
+    return Object.keys(notebooks).filter(key => !archived.has(key) && notebookHasData(notebooks[key])).map(key => {
         const matchedName = namesByKey.get(key) || '';
         const isCurrent = key === currentKey;
         return {
@@ -8582,7 +8653,7 @@ function getStoredCharacterNotebookEntries() {
             isCurrent,
             matched: Boolean(matchedName),
             label: matchedName
-                ? `${matchedName}${isCurrent ? ' (현재 캐릭터)' : ''} · ${key}`
+                ? `${matchedName}${isCurrent ? ' (현재 캐릭터)' : ''}`
                 : `[미매칭 저장 데이터] ${key}`,
         };
     }).sort((left, right) => {
@@ -8593,63 +8664,65 @@ function getStoredCharacterNotebookEntries() {
 }
 
 async function resetStoredCharacterNotebook(key) {
-    await ensureNotebookStorage();
-    // Finish already queued writes before clearing this character notebook.
-    await saveMemoryQueue;
-    const settings = getSettings();
-    const notebooks = getNotebookStore(settings);
-    if (!key || !notebooks || typeof notebooks !== 'object' || Array.isArray(notebooks) || !notebookHasData(notebooks[key])) {
-        toast('선택한 캐릭터의 저장 데이터를 찾지 못했습니다. 목록을 다시 열어 주세요.', 'warning');
-        return false;
-    }
-
-    const isCurrentCharacter = key === getCurrentCharacterKey();
-    if (isCurrentCharacter) {
-        activeMapConfirmation?.();
-        cancelActiveMapGeneration('shared notebook reset');
-    }
-
-    const resetToken = createSharedNotebookResetToken();
-    if (!settings.characterNotebookResets || typeof settings.characterNotebookResets !== 'object' || Array.isArray(settings.characterNotebookResets)) {
-        settings.characterNotebookResets = {};
-    }
-    // Revisioned empty tombstone prevents stale devices from recreating a
-    // cleared character store. Other characters and per-chat maps stay intact.
-    const empty = {...createEmptyNotebook(),resetToken};
-    const revision = await writeNotebookSnapshot(key,empty,notebookFileRevisions[key] || 0,stContext());
-    notebookFileRevisions[key] = revision;
-    notebookFiles[key] = empty;
-    settings.characterNotebookResets[key] = resetToken;
-    await saveSillyTavernSettings();
-
-    if (isCurrentCharacter) {
-        const context = safeContext();
-        const previousMemory = getExistingMemory();
-        if (context?.chatMetadata && previousMemory) {
-            // Replace the metadata state object instead of clearing it in
-            // place. Any older async search/profile closure still holding the
-            // previous object is then rejected by saveMemory's identity guard.
-            const memory = clone(previousMemory);
-            clearSharedNotebookData(memory);
-            memory.sharedNotebookKey = key;
-            memory.sharedNotebookResetAt = resetToken;
-            context.chatMetadata[METADATA_KEY] = memory;
-            attachedNotebookMemories.add(memory);
-            attachedNotebookFingerprints.set(memory, '');
-            syncExtensionPrompt({ createMemory: false });
-            if (isMapOverlayVisible()) renderMapView();
-            await saveMemory(memory);
-        } else {
-            syncExtensionPrompt({ createMemory: false });
+    if (!lifecycleEnabled || !key || resettingNotebookKeys.has(key)) return false;
+    const epoch = lifecycleEpoch;
+    resettingNotebookKeys.add(key);
+    try {
+        await ensureNotebookStorage();
+        await saveMemoryQueue;
+        if (!lifecycleEnabled || lifecycleEpoch !== epoch) return false;
+        const settings = getSettings();
+        const notebooks = getNotebookStore(settings);
+        if (!notebooks || typeof notebooks !== 'object' || Array.isArray(notebooks) || !notebookHasData(notebooks[key])) {
+            toast('선택한 캐릭터의 저장 데이터를 찾지 못했습니다. 목록을 다시 열어 주세요.', 'warning');
+            return false;
         }
+        if (key === getCurrentCharacterKey()) {
+            activeMapConfirmation?.();
+            cancelActiveMapGeneration('shared notebook reset');
+            cancelAuxiliaryJobs('shared notebook reset');
+        }
+        const resetToken = createSharedNotebookResetToken();
+        if (!settings.characterNotebookResets || typeof settings.characterNotebookResets !== 'object' || Array.isArray(settings.characterNotebookResets)) settings.characterNotebookResets = {};
+        const empty = {...createEmptyNotebook(),resetToken};
+        const revision = await writeNotebookSnapshot(key,empty,notebookFileRevisions[key] || 0,stContext(),{
+            recoverable:true, onRecovery:path=>pushDebugLog('notebook.recovery.saved','Verified recovery file: '+path),
+        });
+        notebookFileRevisions[key] = revision;
+        notebookFiles[key] = empty;
+        settings.characterNotebookResets[key] = resetToken;
+        await saveSillyTavernSettings();
+        // Re-evaluate after every server await. Reset the chosen owner only,
+        // even if the user opened another chat in the meantime.
+        const isCurrentCharacter = key === getCurrentCharacterKey();
+        if (lifecycleEnabled && lifecycleEpoch === epoch && isCurrentCharacter) {
+            activeMapConfirmation?.();
+            cancelActiveMapGeneration('shared notebook reset');
+            cancelAuxiliaryJobs('shared notebook reset');
+            const context = safeContext();
+            const previousMemory = getExistingMemory();
+            if (context?.chatMetadata && previousMemory) {
+                const memory = clone(previousMemory);
+                clearSharedNotebookData(memory);
+                memory.sharedNotebookKey = key;
+                memory.sharedNotebookResetAt = resetToken;
+                context.chatMetadata[METADATA_KEY] = memory;
+                attachedNotebookMemories.add(memory);
+                attachedNotebookFingerprints.set(memory, sharedNotebookFingerprint(memory));
+                resettingNotebookKeys.delete(key);
+                syncExtensionPrompt({createMemory:false});
+                if (isMapOverlayVisible()) renderMapView();
+                if (!await saveMemory(memory)) return false;
+            } else syncExtensionPrompt({createMemory:false});
+        }
+        if (lifecycleEnabled && lifecycleEpoch === epoch) {
+            pushDebugLog('notebook.reset.success','선택한 캐릭터의 공용 지도 데이터를 초기화했습니다.',{key,currentCharacter:isCurrentCharacter});
+            toast('선택한 캐릭터의 공용 지도 데이터를 초기화했습니다.','success');
+        }
+        return true;
+    } finally {
+        resettingNotebookKeys.delete(key);
     }
-
-    pushDebugLog('notebook.reset.success', '선택한 캐릭터의 공용 지도 데이터를 초기화했습니다.', {
-        key,
-        currentCharacter: isCurrentCharacter,
-    });
-    toast('선택한 캐릭터의 공용 지도 데이터를 초기화했습니다.', 'success');
-    return true;
 }
 
 async function openStoredCharacterNotebookResetPopup() {
@@ -8690,8 +8763,9 @@ async function openStoredCharacterNotebookResetPopup() {
         cancelButton: localizeMapUiText('취소'),
         leftAlign: true,
     });
+    const epoch = lifecycleEpoch;
     const result = await popup.show();
-    if (result !== POPUP_RESULT.AFFIRMATIVE) return;
+    if (!lifecycleEnabled || lifecycleEpoch !== epoch || result !== POPUP_RESULT.AFFIRMATIVE) return;
     await resetStoredCharacterNotebook(String(select.value || ''));
 }
 
@@ -8791,7 +8865,9 @@ async function populateConnectionProfileSelect() {
     const select = document.getElementById('mma-connection-profile');
     if (!select) return;
     const settings = getSettings();
+    const epoch = lifecycleEpoch;
     const profiles = await getSavedConnectionProfiles();
+    if (!lifecycleEnabled || epoch !== lifecycleEpoch || !select.isConnected) return;
     const currentRaw = settings.connectionProfile || 'main';
     const legacyProfile = profiles.find(p => p.id === currentRaw || p.name === currentRaw);
     const current = currentRaw === 'main' ? 'main' : (legacyProfile?.id || 'main');
@@ -8834,50 +8910,30 @@ function safeInitStep(label, fn) {
     }
 }
 
+function scheduleMapPromptSync() {
+    if (promptSyncTimer !== null) clearTimeout(promptSyncTimer);
+    const epoch = lifecycleEpoch;
+    promptSyncTimer = setTimeout(() => {
+        promptSyncTimer = null;
+        if (lifecycleEnabled && lifecycleEpoch === epoch) syncExtensionPrompt({createMemory:false});
+    }, 0);
+}
+
 function handleMapChatChanged() {
-    if (!initialized) return;
-
-    const beforeSignature = lastKnownChatSignature || '';
-    const currentSignature = getStableChatSignature();
-
-    if (shouldIgnoreChatChanged()) {
-        pushDebugLog('chat.changed.ignored', '연결 프로필 전환 중 발생한 CHAT_CHANGED라 닫지 않습니다.', {
-            depth: profileSwitchDepth,
-            suppressMs: Math.max(0, suppressChatChangeUntil - Date.now()),
-        });
-        if (currentSignature) lastKnownChatSignature = currentSignature;
-        setTimeout(() => syncExtensionPrompt({ createMemory: false }), 0);
+    if (!initialized || !lifecycleEnabled) return;
+    const beforeSignature = lastKnownChatSignature;
+    const beforeMetadata = lastKnownChatMetadata;
+    const currentSignature = rememberCurrentChatSignature();
+    if (beforeSignature === currentSignature && beforeMetadata === lastKnownChatMetadata) {
+        scheduleMapPromptSync();
         return;
     }
-
-    if (!beforeSignature && currentSignature) {
-        lastKnownChatSignature = currentSignature;
-        pushDebugLog('chat.changed.ignored.initial', '초기 채팅 서명 확보용 CHAT_CHANGED라 닫지 않습니다.', {
-            signature: currentSignature,
-        });
-        setTimeout(() => syncExtensionPrompt({ createMemory: false }), 0);
-        return;
-    }
-
-    if (beforeSignature && currentSignature && beforeSignature === currentSignature) {
-        pushDebugLog('chat.changed.ignored.sameChat', '같은 채팅에서 발생한 CHAT_CHANGED라 닫지 않습니다.', {
-            signature: currentSignature,
-        });
-        setTimeout(() => syncExtensionPrompt({ createMemory: false }), 0);
-        return;
-    }
-
-    pushDebugLog('chat.changed', '실제 채팅 변경 이벤트를 감지했습니다.', {
-        beforeSignature,
-        currentSignature,
-    });
-    lastKnownChatSignature = currentSignature || '';
-    // A real chat switch is different from merely closing the map.
-    // Stop the old chat's request so it cannot save into the new one.
     cancelActiveMapGeneration('chat changed');
+    cancelAuxiliaryJobs('chat changed');
     visibleTrackedRouteKey = '';
     closeMap('chat.changed');
-    setTimeout(() => syncExtensionPrompt({ createMemory: false }), 0);
+    try { safeContext()?.setExtensionPrompt?.(EXTENSION_PROMPT_KEY,''); } catch { /* noop */ }
+    scheduleMapPromptSync();
 }
 
 function isAppUiReady() {
@@ -8932,6 +8988,7 @@ function init() {
     if (!lifecycleEnabled || initialized || !isContextReady()) return;
 
     initialized = true;
+    rememberCurrentChatSignature();
     safeInitStep('setupExtensionButtonInSettings', setupExtensionButtonInSettings);
     safeInitStep('ensureExtensionsMenuButton', ensureExtensionsMenuButton);
     safeInitStep('map locale', () => {
@@ -8942,12 +8999,13 @@ function init() {
     safeInitStep('syncExtensionPromptExistingOnly', () => syncExtensionPrompt({ createMemory: false }));
     // Async non-blocking preload for shared RP prompts on chat changes.
     // Opening Map/save explicitly await this same initialization.
-    const startNotebookPreload = () => { void ensureNotebookStorage().catch(() => {}); };
-    if (typeof requestIdleCallback === 'function') {
-        requestIdleCallback(startNotebookPreload, {timeout: 5000});
-    } else {
-        setTimeout(startNotebookPreload, 900);
-    }
+    const epoch = lifecycleEpoch;
+    const startNotebookPreload = () => {
+        preloadHandle = null;
+        if (lifecycleEnabled && epoch === lifecycleEpoch) void ensureNotebookStorage().catch(() => {});
+    };
+    preloadUsesIdle = typeof requestIdleCallback === 'function';
+    preloadHandle = preloadUsesIdle ? requestIdleCallback(startNotebookPreload, {timeout:5000}) : setTimeout(startNotebookPreload,900);
 
     safeInitStep('event hooks', () => {
         const { eventSource, event_types } = stContext();
@@ -8997,6 +9055,17 @@ export function onEnable() {
 
 export function onDisable() {
     lifecycleEnabled = false;
+    lifecycleEpoch += 1;
+    if (promptSyncTimer !== null) clearTimeout(promptSyncTimer);
+    promptSyncTimer = null;
+    if (preloadHandle !== null) {
+        if (preloadUsesIdle) globalThis.cancelIdleCallback?.(preloadHandle);
+        else clearTimeout(preloadHandle);
+    }
+    preloadHandle = null;
+    debugHookController?.abort();
+    debugHookController = null;
+    cancelAuxiliaryJobs('extension disabled');
     visibleTrackedRouteKey = '';
     stopMarauderSerifProtection();
     stopMapUiLocaleObservers();
@@ -9020,6 +9089,7 @@ export function onDisable() {
         }
     } catch { /* noop */ }
     lastKnownChatSignature = '';
+    lastKnownChatMetadata = null;
     unbindAppLifecycleHooks();
     if (initDomReadyHandler) {
         try { document.removeEventListener('DOMContentLoaded', initDomReadyHandler); } catch { /* noop */ }
@@ -9027,4 +9097,6 @@ export function onDisable() {
     }
     document.getElementById(EXTENSION_ROOT_ID)?.remove();
     document.getElementById('mma-extension-menu-button')?.remove();
+    document.getElementById('mma-settings-block')?.remove();
+    document.body?.classList.remove('mma-control-font-ready');
 }
