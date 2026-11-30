@@ -13,7 +13,7 @@
 
 ## 📥 Installation and First Steps
 
-**Current version: 3.2.14.**
+**Current version: 3.2.15.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
 
 1. In SillyTavern, open **Extensions → Install extension** (sometimes under extension management).
 2. Paste `https://github.com/AmbasaS2/map`, install, and reload the page.
@@ -378,7 +378,7 @@ Up to 24 uncollected place-search results are retained, and the 30 most recent d
 | **Notebook and tracking information** | Saved as a character-specific server JSON file under the same SillyTavern user account; shared across that character's chats and devices. |
 | **Map Memory `🧠`** | Summarizes the current map and location, generation time, locations, quests, application states, discovery count, and saved and active applied-item counts. |
 
-Character notebooks use the per-user server files directory, with one `map-notebook-<hash>.json` per character and a `map-notebook-index-v1.json` index. Migration makes and verifies a `map-notebook-legacy-*.json` recovery backup, writes and reads each server file, and only then removes the redundant characterNotebooks from settings.json. Lightweight Map preferences and reset markers remain in settings.json. Missing files, network failures and conflicting revisions are not silently overwritten. Refresh Map on other devices before editing. Chat-specific current and previous maps remain in chat metadata.
+Character notebooks use the per-user server files directory, with one `map-notebook-<hash>.json` per character and a `map-notebook-index-v1.json` index. Migration makes and verifies a `map-notebook-legacy-*.json` recovery backup, writes and reads each server file, and only then removes the redundant characterNotebooks from settings.json. Lightweight Map preferences and reset markers remain in settings.json. Missing files, network failures and detected stale revisions stop a write. Map 3.2.15 uses exact character/group identities and preserves legacy files; only uniquely matched legacy owners are migrated. Interactive shared-notebook writes also save a verified recovery file. The stock server upload API cannot atomically compare revisions across devices: edit on one device at a time and refresh the other device before editing. Recovery copies can be found in the user's server files directory (see MAP_NOTEBOOK_STORAGE.md). Chat-specific current and previous maps remain in chat metadata.
 
 Map does not store map data or debug logs in `localStorage` or `IndexedDB`.
 
@@ -427,7 +427,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ## 📥 설치 및 처음 사용하기
 
-**현재 버전: 3.2.14.**
+**현재 버전: 3.2.15.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
 
 1. SillyTavern의 **확장 프로그램 → 확장 설치** 메뉴를 엽니다. 버전에 따라 확장 관리 메뉴 안에 있을 수 있습니다.
 2. `https://github.com/AmbasaS2/map`을 붙여넣어 설치하고 새로고침합니다.
@@ -790,7 +790,7 @@ Bonbon Board에서는 네 면의 게임 경로 위에 장소를 나타내는 이
 | **수첩과 추적 정보** | 실리태번 서버의 캐릭터별 공용 수첩 JSON 파일에 저장되어 같은 캐릭터의 여러 채팅과 PC·모바일에서 공유됩니다. |
 | **지도 메모리 `🧠`** | 현재 지도와 현재 위치, 생성 시각, 장소, 퀘스트, 반영 상태, 발견 개수, 저장된 반영 데이터와 활성 반영 항목 개수를 요약해서 보여줍니다. |
 
-공용 수첩은 `SillyTavern/data/<사용자>/files/map-notebook-<해시>.json`에 캐릭터별로 저장되고, `map-notebook-index-v1.json`으로 목록을 관리합니다. 기존 `settings.json`의 공용 수첩은 서버 파일 업로드·재읽기·원본 백업 검증이 완료된 뒤에만 설정에서 정리합니다. 복구용 `map-notebook-legacy-*.json` 파일은 삭제하지 않습니다. settings.json에는 가벼운 설정과 초기화 기록만 남습니다. 파일 누락·기기 간 수정 충돌·네트워크 오류가 발생하면 덮어쓰지 않고 작업을 중단합니다. 다른 기기에서 이전 버전을 켜두었다면 새로고침 후 수정해 주세요. 현재 지도와 직전 지도는 계속 해당 채팅의 메타데이터에 저장됩니다.
+공용 수첩은 `SillyTavern/data/<사용자>/files/map-notebook-<해시>.json`에 캐릭터별로 저장되고, `map-notebook-index-v1.json`으로 목록을 관리합니다. 기존 `settings.json`의 공용 수첩은 서버 파일 업로드·재읽기·원본 백업 검증이 완료된 뒤에만 설정에서 정리합니다. 복구용 `map-notebook-legacy-*.json` 파일은 삭제하지 않습니다. settings.json에는 가벼운 설정과 초기화 기록만 남습니다. 파일 누락·확인된 이전 버전 충돌·네트워크 오류가 발생하면 작업을 중단합니다. 3.2.15부터 정확한 캐릭터·그룹 식별자를 사용하고, 기존 파일은 보존하며 유일하게 대응되는 항목만 이전합니다. 공용 수첩 변경 시 검증된 복구 파일도 저장합니다. 실리태번 기본 파일 API는 기기 간 원자적 버전 비교 저장을 지원하지 않으므로 한 기기에서만 편집하고 다른 기기는 새로고침 후 수정해 주세요. 복구 파일 안내는 MAP_NOTEBOOK_STORAGE.md를 참고하세요. 현재 지도와 직전 지도는 계속 해당 채팅의 메타데이터에 저장됩니다.
 
 지도 확장은 `localStorage`나 `IndexedDB`에 지도 데이터나 디버그 로그를 저장하지 않습니다.
 
