@@ -13,7 +13,7 @@
 
 ## 📥 Installation and First Steps
 
-**Current version: 3.2.11.**
+**Current version: 3.2.14.**
 
 1. In SillyTavern, open **Extensions → Install extension** (sometimes under extension management).
 2. Paste `https://github.com/AmbasaS2/map`, install, and reload the page.
@@ -39,7 +39,7 @@ The settings below follow the order shown in the Extensions panel.
 
 ### 🌐 Language (Automatic)
 
-Map follows the language selected in SillyTavern User Settings without an extra setting. Korean keeps the original interface. English is available for international users; other UI locales currently fall back to English. New AI-generated descriptions use the selected SillyTavern language, while internal roleplay context remains in English as before. Already saved map descriptions are not translated retroactively; use the fresh-map button to regenerate them in the selected language. UI localization does not call an AI or translation service.
+Map follows the language selected in SillyTavern User Settings without an extra setting. The interface supports Korean, English, Japanese, Simplified Chinese, Traditional Chinese, and Spanish; other UI locales fall back to English. Dynamic notices and errors follow the same setting; original API diagnostics remain in the debug log. New AI-generated descriptions use the selected SillyTavern language, while internal roleplay context remains in English as before. Already saved map descriptions are not translated retroactively; use the fresh-map button to regenerate them in the selected language. UI localization does not call an AI or translation service.
 
 ### 🔌 Connection Profile
 
@@ -427,7 +427,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ## 📥 설치 및 처음 사용하기
 
-**현재 버전: 3.2.11.**
+**현재 버전: 3.2.14.**
 
 1. SillyTavern의 **확장 프로그램 → 확장 설치** 메뉴를 엽니다. 버전에 따라 확장 관리 메뉴 안에 있을 수 있습니다.
 2. `https://github.com/AmbasaS2/map`을 붙여넣어 설치하고 새로고침합니다.
@@ -453,7 +453,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ### 🌐 언어 (자동)
 
-지도는 별도의 언어 설정 없이 실리태번 사용자 설정에서 선택한 언어를 따릅니다. 한국어 화면은 기존 표현을 유지하고, 해외 사용자는 영어 UI를 사용할 수 있습니다. 영어·한국어 이외의 UI 언어는 현재 영어로 표시됩니다. 새로 생성하는 지도 설명과 인물·장소 정보는 실리태번에서 선택한 언어로 요청하지만, 롤플레이 반영용 내부 문맥은 기존처럼 영어로 유지합니다. 이미 저장된 지도 내용은 자동 번역되지 않으므로 선택한 언어로 처음부터 새로 만들려면 새 지도 생성 버튼을 사용해 주세요. 화면 번역은 별도 AI 호출이나 번역 서비스 비용을 사용하지 않습니다.
+지도는 별도의 언어 설정 없이 실리태번 사용자 설정에서 선택한 언어를 따릅니다. 한국어, 영어, 일본어, 중국어 간체·번체, 스페인어 UI를 지원하며 그 외 언어는 영어로 표시됩니다. 동적 알림과 오류 안내도 같은 설정을 따르고 원본 API 오류는 디버그 로그에 남습니다. 새로 생성하는 지도 설명과 인물·장소 정보는 실리태번에서 선택한 언어로 요청하지만, 롤플레이 반영용 내부 문맥은 기존처럼 영어로 유지합니다. 이미 저장된 지도 내용은 자동 번역되지 않으므로 선택한 언어로 처음부터 새로 만들려면 새 지도 생성 버튼을 사용해 주세요. 화면 번역은 별도 AI 호출이나 번역 서비스 비용을 사용하지 않습니다.
 
 ### 🔌 연결 프로필
 
