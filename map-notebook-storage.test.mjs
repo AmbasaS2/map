@@ -300,8 +300,10 @@ function saveHarness(controller,server,memory) {
             };
             return true;
         },
-        writeCurrentNotebookFile:key=>controller.writeCurrentNotebookFile(key),
+        writeCurrentNotebookFile:(...args)=>controller.writeCurrentNotebookFile(...args),
         notebookFiles:controller.getState().cache,
+        notebookFileRevisions:controller.getState().revisions,
+        get notebookFileIndex(){return controller.getState().index;},
         saveSillyTavernSettings:async()=>{savedSettings++},
         pushDebugLog:(...args)=>diagnostics.push(args),
         serializeForDebug:error=>String(error),
@@ -456,6 +458,16 @@ test('large migration keeps dozens of long shared notebooks separated instead of
     assert.equal((await readNotebookSnapshot(owners[23],headers)).notebook.managedItems[0].englishContext,
         original[owners[23]].managedItems[0].englishContext);
     assert.deepEqual(await readNotebookBackup(index.backup,headers),original);
+
+    const beforeReload = server.actions.length;
+    const reloaded = makeController(structuredClone(settings),server);
+    assert.equal(await reloaded.ensureNotebookStorage(),true);
+    const requests = server.actions.slice(beforeReload);
+    assert.equal(requests.filter(request => request.url === '/api/files/verify').length,2,
+        'index verification plus one batched owner-file existence check');
+    assert.equal(requests.filter(request => request.method === 'GET').length,41,
+        'every indexed owner snapshot is still read and checked');
+    assert.deepEqual(reloaded.getState().cache[owners[23]], original[owners[23]]);
 });
 
 test('deferred settings save: automatic migration succeeds when initial saves are queued/no-ops',async()=>{

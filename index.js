@@ -27,7 +27,7 @@ const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
 const DEBUG_LOG_LIMIT = 40;
 const memoryDebugLogs = [];
-const EXTENSION_VERSION = '3.2.19';
+const EXTENSION_VERSION = '3.2.21';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -73,7 +73,6 @@ const THEME_OPTIONS = Object.freeze({
         shortLabel: "Marauder's Map",
         menuIcon: 'scroll',
         menuTitle: "Marauder's Map",
-        activationVariant: 'spell',
         closeText: 'Mischief Managed.',
         idleNote: '낡은 양피지가 조용히 펼쳐집니다.',
         activateText: 'I solemnly swear that I am up to no good.',
@@ -81,7 +80,6 @@ const THEME_OPTIONS = Object.freeze({
         completeText: '지도가 모두 그려졌습니다.',
         readyHint: '주문을 한 번 누르면 지도가 활성화됩니다.',
         loaderTitle: "Marauder's Map",
-        locationInfoIcon: '🎨',
         discoveryUi: {
             icon: '🪄',
             name: 'Revelio',
@@ -97,7 +95,6 @@ const THEME_OPTIONS = Object.freeze({
         shortLabel: 'S.H.I.E.L.D. LOCATOR',
         menuIcon: 'location-dot',
         menuTitle: 'S.H.I.E.L.D. Field Locator',
-        activationVariant: 'warning',
         closeText: '×',
         idleNote: '내부 위협 경계가 유지되고 있습니다. 요원 신원과 임무 권한을 확인한 뒤 위치 신호망에 접속하십시오.',
         activateText: '보안 인증 후 신호망 접속',
@@ -105,7 +102,6 @@ const THEME_OPTIONS = Object.freeze({
         completeText: '인증이 완료되었습니다. 현장 위치 신호망을 개방합니다.',
         readyHint: '',
         loaderTitle: 'S.H.I.E.L.D. LOCATOR',
-        locationInfoIcon: '⌖',
         discoveryUi: {
             icon: '📡',
             name: '주변 상황 탐색',
@@ -115,28 +111,24 @@ const THEME_OPTIONS = Object.freeze({
             panelTitle: '주변에서 포착된 것',
         },
     },
-    bonbon: {
-        key: 'bonbon',
-        label: 'Bonbon Board',
-        shortLabel: 'BONBON BOARD',
-        menuIcon: 'dice',
-        menuTitle: 'Bonbon Board',
-        activationVariant: 'game-box',
+    around: {
+        key: 'around',
+        label: 'Around',
+        shortLabel: 'Around',
+        menuIcon: 'location-arrow',
+        menuTitle: 'Around',
         closeText: '×',
-        idleNote: '',
-        activateText: '봉봉보드 시작하기',
-        castingText: '게임을 준비하는 중...',
-        completeText: '게임판 준비가 끝났습니다.',
-        readyHint: '',
-        loaderTitle: 'Bonbon Board',
-        locationInfoIcon: '🎨',
+        activateText: '지도 열기',
+        castingText: '지도를 만드는 중...',
+        completeText: '지도 출력이 완료되었습니다.',
+        loaderTitle: 'Around',
         discoveryUi: {
-            icon: '🔑',
-            name: '열쇠 카드',
-            question: '열쇠 카드를 사용할까요?',
-            confirm: '사용하기',
-            loader: '보드에 숨은 것을 찾는 중...',
-            panelTitle: '열쇠 카드로 찾은 것',
+            icon: '🔎',
+            name: '주변 탐색',
+            question: '주변 상황을 탐색할까요?',
+            confirm: '탐색',
+            loader: '주변의 존재와 변화를 포착하는 중…',
+            panelTitle: '주변에서 포착된 것',
         },
     },
 });
@@ -165,14 +157,13 @@ let spellCasting = false;
 let initialized = false;
 let lifecycleEnabled = true;
 let initDomReadyHandler = null;
-let appLifecycleHooksBound = false;
-let appLifecycleHandlers = [];
-let chatChangedHooked = false;
-let generationPromptHooked = false;
+const appLifecycleHandlers = [];
+const mapRuntimeHandlers = [];
 let lastKnownChatSignature = '';
 let lastKnownChatMetadata = null;
 let lifecycleEpoch = 0;
 let debugHookController = null;
+let mapOpenRequest = null;
 let preloadHandle = null;
 let preloadUsesIdle = false;
 let promptSyncTimer = null;
@@ -516,24 +507,28 @@ function clearMapSettingsDebugDump() {
 
 
 function setupDebugHooks() {
-    if (debugHookController) return;
-    debugHookController = new AbortController();
-    const { signal } = debugHookController;
-    window.addEventListener('pagehide', () => {
-        cancelActiveMapGeneration('page hidden');
-        cancelAuxiliaryJobs('page hidden');
-        hideActiveMapLoaders();
-        if (mapResizeState) endMapResize();
-    }, { signal });
-    window.visualViewport?.addEventListener?.('resize', () => {
-        if (!isMapOverlayVisible()) return;
-        const canvas = document.getElementById('mma-map-canvas');
-        if (canvas && !mapResizeState && canvas.dataset.mmaUserResized === 'true') {
-            const rect = canvas.getBoundingClientRect();
-            const max = Math.max(240, Math.round(getViewportHeight() - rect.top - 18));
-            if (rect.height > max) applyMapCanvasHeight(canvas, max, max, rememberMapCanvasBaseHeight(canvas, rect));
-        }
-    }, { signal });
+    if (!debugHookController) {
+        debugHookController = new AbortController();
+        window.addEventListener('pagehide', () => {
+            cancelActiveMapGeneration('page hidden');
+            cancelAuxiliaryJobs('page hidden');
+            hideActiveMapLoaders();
+            if (mapResizeState) endMapResize();
+        }, { signal: debugHookController.signal });
+    }
+    (window.visualViewport || window).addEventListener('resize', handleMapViewportResize, { signal: debugHookController.signal });
+}
+
+function handleMapViewportResize() {
+    if (mapResizeState || !isMapOverlayVisible()) return;
+    const canvas = document.getElementById('mma-map-canvas');
+    if (!canvas) return;
+    if (canvas.dataset.mmaUserResized === 'true') {
+        const rect = canvas.getBoundingClientRect();
+        const max = Math.max(240, Math.round(getViewportHeight() - rect.top - 18));
+        if (rect.height > max) applyMapCanvasHeight(canvas, max, max, rememberMapCanvasBaseHeight(canvas, rect));
+    }
+    queueMapMarkerLayout(canvas);
 }
 
 function setupOverlayDebugObserver() {
@@ -715,7 +710,7 @@ function nowStamp() {
 
 function formatCompactMapTime(value) {
     const text = String(value || '').trim();
-    const match = text.match(/^\d{4}-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/);
+    const match = text.match(/^\d{4}-(\d{2})-(\d{2})[T\s]+(\d{2}:\d{2})/);
     return match ? `${match[1]}.${match[2]} ${match[3]}` : text;
 }
 
@@ -867,8 +862,12 @@ async function initializeNotebookStorage() {
     }
     const cache = Object.create(null);
     const revisions = Object.create(null);
+    // Check indexed files in batches, then fetch and validate each snapshot.
+    const availableKeys = new Set(await findExistingNotebookKeys(index.keys, ctx));
+    const missingKey = index.keys.find(key => !availableKeys.has(key));
+    if (missingKey) throw new Error('지도 공용 수첩 파일 누락: ' + missingKey);
     const snapshots = await mapNotebookBatches(index.keys, async key=>{
-        const stored = await readNotebookSnapshot(key, ctx);
+        const stored = await readNotebookSnapshot(key, ctx, {verifiedPresent:true});
         if (!stored) throw new Error('지도 공용 수첩 파일 누락: ' + key);
         if (!completed && Object.hasOwn(legacy,key) && !notebooksEqual(legacy[key], stored.notebook))
             throw new Error('기존 수첩과 저장 파일이 다릅니다. 이전을 중단했습니다: ' + key);
@@ -955,29 +954,27 @@ function ensureNotebookStorage() {
     // before any UI action or other save may use the file cache.
     if (notebookStorageInit) return notebookStorageInit;
     if (notebookFilesReady) return Promise.resolve(true);
-    if (!notebookStorageInit) {
-        notebookStorageInit=initializeNotebookStorage().catch(error=>{
-            notebookStorageInit=null;
-            if (!notebookStorageNoticeShown) {
-                notebookStorageNoticeShown=true;
-                console.error('[MarauderMap] Notebook storage unavailable:',error);
-                toast('지도 공용 수첩 저장소를 확인하지 못했습니다. 기존 데이터를 보호하기 위해 저장을 중단했습니다.','error');
-            }
-            throw error;
-        });
-    }
+    notebookStorageInit=initializeNotebookStorage().catch(error=>{
+        if (lifecycleEnabled && !notebookStorageNoticeShown) {
+            notebookStorageNoticeShown=true;
+            console.error('[MarauderMap] Notebook storage unavailable:',error);
+            toast('지도 공용 수첩 저장소를 확인하지 못했습니다. 기존 데이터를 보호하기 위해 저장을 중단했습니다.','error');
+        }
+        throw error;
+    }).finally(()=>{ notebookStorageInit=null; });
     return notebookStorageInit;
 }
 
-async function writeCurrentNotebookFile(key) {
+async function writeCurrentNotebookFile(key, writeSnapshot = true) {
     if (!notebookFilesReady) throw Error('지도 공용 수첩 파일 저장소가 준비되지 않았습니다.');
     const snapshot=notebookFiles[key];
     if (!snapshot) return false;
-    const revision=await writeNotebookSnapshot(key,snapshot,notebookFileRevisions[key] || 0,stContext(),{
-        recoverable:true, ...(pendingNotebookWrites.has(key) ? {expectedNotebook:pendingNotebookWrites.get(key)} : {}),
-        onRecovery:path=>pushDebugLog('notebook.recovery.saved','Verified recovery file: '+path),
-    });
-    notebookFileRevisions[key]=revision;
+    if (writeSnapshot) {
+        notebookFileRevisions[key]=await writeNotebookSnapshot(key,snapshot,notebookFileRevisions[key] || 0,stContext(),{
+            recoverable:true, ...(pendingNotebookWrites.has(key) ? {expectedNotebook:pendingNotebookWrites.get(key)} : {}),
+            onRecovery:path=>pushDebugLog('notebook.recovery.saved','Verified recovery file: '+path),
+        });
+    }
     if (!notebookFileIndex.keys.includes(key)) {
         notebookFileIndex=await writeNotebookIndex([...notebookFileIndex.keys,key],
             notebookFileIndex.backup,stContext());
@@ -1022,18 +1019,25 @@ function applyFontScale() {
     const value = String(px / 13);
     root?.style.setProperty('--mma-font-scale', value);
     windowEl?.style.setProperty('--mma-font-scale', value);
+    const canvas = windowEl?.querySelector('#mma-map-canvas');
+    if (canvas && isMapOverlayVisible()) queueMapMarkerLayout(canvas, true);
 }
 
 
 function normalizeTheme(value) {
+    if (value === 'bonbon') return 'around';
     return Object.hasOwn(THEME_OPTIONS, value) ? value : 'marauder';
 }
 
 function getThemeKey() {
     try {
         const settings = getSettings();
-        settings.theme = normalizeTheme(settings.theme);
-        return settings.theme;
+        const theme = normalizeTheme(settings.theme);
+        if (settings.theme === 'bonbon') {
+            settings.theme = theme;
+            saveSettings();
+        }
+        return theme;
     } catch {
         return 'marauder';
     }
@@ -1098,130 +1102,6 @@ function refreshExtensionsMenuButton() {
 }
 
 
-// Keep the original inline font protection for the two themed maps. Observe
-// only the changed nodes; Bonbon intentionally inherits the SillyTavern font.
-const MARAUDER_SERIF_FONT = "Georgia, 'Times New Roman', serif";
-const MARAUDER_SERIF_TARGETS = '.mma-brand, .mma-managed-button, .mma-spell-button, .mma-spell-button span';
-const SHIELD_SANS_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
-const SHIELD_SANS_TARGETS = 'div, span, section, article, header, footer, main, aside, nav, p, ul, ol, li, h1, h2, h3, h4, h5, h6, b, strong, small, em, label, summary, button, input, select, option, textarea';
-const SHIELD_ICON_TARGETS = 'i, svg, .fa, .fas, .far, .fab, .fa-solid, .fa-regular, .fa-brands';
-const SHIELD_ICON_CLASSES = ['fa', 'fas', 'far', 'fab', 'fa-solid', 'fa-regular', 'fa-brands'];
-const protectedOriginalFonts = new Map();
-let marauderSerifObserver = null;
-let protectedFontRoot = null;
-let protectedFontTheme = '';
-
-function sameProtectedFontFamily(a, b) {
-    const normalize = value => String(value || '').replace(/['"]/g, '').replace(/\s+/g, '').toLowerCase();
-    return normalize(a) === normalize(b);
-}
-
-function getProtectedMapFontTheme(root) {
-    if (root?.classList.contains('mma-theme-modern')) return 'modern';
-    if (root?.classList.contains('mma-theme-marauder')) return 'marauder';
-    return '';
-}
-
-function restoreProtectedMapFont(element) {
-    const original = protectedOriginalFonts.get(element);
-    if (!original) return;
-    protectedOriginalFonts.delete(element);
-    if (sameProtectedFontFamily(element.style.getPropertyValue('font-family'), original.font)
-        && element.style.getPropertyPriority('font-family') === 'important') {
-        if (original.value) element.style.setProperty('font-family', original.value, original.priority);
-        else element.style.removeProperty('font-family');
-    }
-}
-
-function syncProtectedMapFontElement(element, root, theme) {
-    if (element.nodeType !== Node.ELEMENT_NODE || !root.contains(element)) return;
-    const eligible = theme === 'modern'
-        ? element === root || (element.matches(SHIELD_SANS_TARGETS) && !element.closest(SHIELD_ICON_TARGETS))
-        : element.matches(MARAUDER_SERIF_TARGETS);
-    if (!eligible) {
-        restoreProtectedMapFont(element);
-        return;
-    }
-    const font = theme === 'modern' ? SHIELD_SANS_FONT : MARAUDER_SERIF_FONT;
-    const value = element.style.getPropertyValue('font-family');
-    const priority = element.style.getPropertyPriority('font-family');
-    // Non-font style changes and our own observer records stop here.
-    if (sameProtectedFontFamily(value, font) && priority === 'important') return;
-    if (!protectedOriginalFonts.has(element)) protectedOriginalFonts.set(element, { value, priority, font });
-    element.style.setProperty('font-family', font, 'important');
-}
-
-function syncProtectedMapFontTree(node, root, theme) {
-    if (node.nodeType !== Node.ELEMENT_NODE || !root.contains(node)) return;
-    syncProtectedMapFontElement(node, root, theme);
-    const targets = theme === 'modern' ? SHIELD_SANS_TARGETS : MARAUDER_SERIF_TARGETS;
-    // On class removal, previously protected descendants may no longer match.
-    for (const element of node.querySelectorAll(targets)) syncProtectedMapFontElement(element, root, theme);
-}
-
-function stopMarauderSerifProtection() {
-    marauderSerifObserver?.disconnect();
-    marauderSerifObserver = null;
-    protectedFontRoot = null;
-    protectedFontTheme = '';
-    for (const element of protectedOriginalFonts.keys()) restoreProtectedMapFont(element);
-}
-
-function startMarauderSerifProtection() {
-    const root = document.getElementById('mma-window');
-    const theme = getProtectedMapFontTheme(root);
-    if (!isMapOverlayVisible() || !root || !theme) {
-        if (marauderSerifObserver) stopMarauderSerifProtection();
-        return;
-    }
-    if (marauderSerifObserver && protectedFontRoot === root && protectedFontTheme === theme) return;
-    stopMarauderSerifProtection();
-    protectedFontRoot = root;
-    protectedFontTheme = theme;
-    syncProtectedMapFontTree(root, root, theme);
-    const observer = new MutationObserver(records => {
-        if (marauderSerifObserver !== observer || !isMapOverlayVisible()) return;
-        if (getProtectedMapFontTheme(root) !== theme) {
-            startMarauderSerifProtection();
-            return;
-        }
-        for (const record of records) {
-            if (!root.contains(record.target)) continue;
-            if (record.type === 'childList') {
-                for (const node of record.removedNodes) {
-                    if (node.nodeType !== Node.ELEMENT_NODE || root.contains(node)) continue;
-                    // Release only this detached branch, not the entire font map.
-                    restoreProtectedMapFont(node);
-                    for (const child of node.querySelectorAll('*')) restoreProtectedMapFont(child);
-                }
-                for (const node of record.addedNodes) syncProtectedMapFontTree(node, root, theme);
-            } else if (record.attributeName === 'style') {
-                syncProtectedMapFontElement(record.target, root, theme);
-            } else if (record.attributeName === 'class') {
-                const element = record.target;
-                const before = new Set(String(record.oldValue || '').split(/\s+/));
-                const changed = name => before.has(name) !== element.classList.contains(name);
-                if (theme === 'modern') {
-                    if (SHIELD_ICON_CLASSES.some(changed)) syncProtectedMapFontTree(element, root, theme);
-                } else if (changed('mma-spell-button')) {
-                    syncProtectedMapFontElement(element, root, theme);
-                    for (const child of element.querySelectorAll('span')) syncProtectedMapFontElement(child, root, theme);
-                } else if (changed('mma-brand') || changed('mma-managed-button')) {
-                    syncProtectedMapFontElement(element, root, theme);
-                }
-            }
-        }
-    });
-    marauderSerifObserver = observer;
-    observer.observe(root, {
-        subtree: true,
-        childList: true,
-        attributes: true,
-        attributeOldValue: true,
-        attributeFilter: ['class', 'style'],
-    });
-}
-
 function applyThemeClass() {
     const theme = getThemeKey();
     const root = document.getElementById(EXTENSION_ROOT_ID);
@@ -1232,7 +1112,6 @@ function applyThemeClass() {
         }
         el.dataset.mmaTheme = theme;
     });
-    startMarauderSerifProtection();
 }
 
 function setTheme(value, rerender = false) {
@@ -1246,10 +1125,6 @@ function setTheme(value, rerender = false) {
 
 function isModernTheme() {
     return getThemeKey() === 'modern';
-}
-
-function isBonbonTheme() {
-    return getThemeKey() === 'bonbon';
 }
 
 function isMarauderTheme() {
@@ -1304,17 +1179,19 @@ function normalizeNotebookShape(notebook) {
     return book;
 }
 
-function cloneSharedNotebookData(source) {
-    const book = normalizeNotebookShape(clone(source && typeof source === 'object' && !Array.isArray(source)
-        ? source
-        : createEmptyNotebook()));
+function getSharedNotebookData(source) {
+    const book = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
     return {
-        managedItems: clone(book.managedItems),
-        footstepProfiles: clone(book.footstepProfiles),
-        trackedPeople: clone(book.trackedPeople),
-        recommendations: clone(book.recommendations),
-        searchResults: clone(book.searchResults),
+        managedItems: Array.isArray(book.managedItems) ? book.managedItems : [],
+        footstepProfiles: book.footstepProfiles && typeof book.footstepProfiles === 'object' && !Array.isArray(book.footstepProfiles) ? book.footstepProfiles : {},
+        trackedPeople: book.trackedPeople && typeof book.trackedPeople === 'object' && !Array.isArray(book.trackedPeople) ? book.trackedPeople : {},
+        recommendations: Array.isArray(book.recommendations) ? book.recommendations : [],
+        searchResults: Array.isArray(book.searchResults) ? book.searchResults : [],
     };
+}
+
+function cloneSharedNotebookData(source) {
+    return clone(getSharedNotebookData(source));
 }
 
 function assignSharedNotebookData(memory, source = null) {
@@ -1329,14 +1206,7 @@ function clearSharedNotebookData(memory) {
 
 function sharedNotebookFingerprint(source) {
     try {
-        const book = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
-        return JSON.stringify({
-            managedItems: Array.isArray(book.managedItems) ? book.managedItems : [],
-            footstepProfiles: book.footstepProfiles && typeof book.footstepProfiles === 'object' && !Array.isArray(book.footstepProfiles) ? book.footstepProfiles : {},
-            trackedPeople: book.trackedPeople && typeof book.trackedPeople === 'object' && !Array.isArray(book.trackedPeople) ? book.trackedPeople : {},
-            recommendations: Array.isArray(book.recommendations) ? book.recommendations : [],
-            searchResults: Array.isArray(book.searchResults) ? book.searchResults : [],
-        });
+        return JSON.stringify(getSharedNotebookData(source));
     } catch {
         return '';
     }
@@ -1660,8 +1530,7 @@ function attachCharacterNotebook(memory) {
     );
 
     if (notebook) {
-        const hydrated = normalizeNotebookShape(clone(notebook));
-        if (mayMigrateChatCopy) mergeMemoryIntoNotebook(hydrated, memory);
+        const hydrated = mayMigrateChatCopy ? mergeMemoryIntoNotebook({ ...notebook }, memory) : notebook;
         assignSharedNotebookData(memory, hydrated);
     } else if (mayMigrateChatCopy) {
         const hydrated = normalizeNotebookShape(createEmptyNotebook());
@@ -1721,11 +1590,8 @@ function persistCharacterNotebook(memory) {
     if (!notebookFilesReady && (!settings.characterNotebooks || typeof settings.characterNotebooks !== 'object' || Array.isArray(settings.characterNotebooks))) {
         settings.characterNotebooks = {};
     }
-    const notebook = storedNotebook && typeof storedNotebook === 'object'
-        ? storedNotebook
-        : createEmptyNotebook();
-    const shared = cloneSharedNotebookData(memory);
-    for (const sharedKey of SHARED_NOTEBOOK_KEYS) notebook[sharedKey] = shared[sharedKey];
+    // Keep the previous verified object intact for conflict checks and rollback.
+    const notebook = { ...(storedNotebook || createEmptyNotebook()), ...cloneSharedNotebookData(memory) };
     delete notebook.lastMaps;
     delete notebook.activeMapBackups;
     if (resetToken) notebook.resetToken = resetToken;
@@ -1775,9 +1641,14 @@ function enforceSingleQuestPerLocation(memory) {
     const changed = selectedEvents.length !== map.events.length || selectedEvents.some((event, index) => event !== map.events[index]);
     if (changed) map.events = selectedEvents;
     if (Array.isArray(map.locations)) {
+        const eventByLocation = new Map(selectedEvents.map(event => [event.locationId, event]));
         for (const location of map.locations) {
             if (!location) continue;
-            location.eventIds = selectedEvents.filter(event => event.locationId === location.id).map(event => event.id);
+            const event = eventByLocation.get(location.id);
+            const existing = location.eventIds;
+            if (!Array.isArray(existing) || existing.length !== Number(Boolean(event)) || (event && existing[0] !== event.id)) {
+                location.eventIds = event ? [event.id] : [];
+            }
         }
     }
     return changed;
@@ -1884,19 +1755,23 @@ function saveMemory(memoryArg = null) {
             const notebookKey = getCurrentCharacterKey();
             if (resettingNotebookKeys.has(notebookKey) || (memory.sharedNotebookKey && memory.sharedNotebookKey !== notebookKey)) return false;
             const { notebook: previousNotebook } = getCharacterNotebook(getSettings(), notebookKey);
-            const previousCopy = previousNotebook ? clone(previousNotebook) : null;
             const beforeFingerprint = attachedNotebookFingerprints.get(memory);
             const sharedNotebookChanged = persistCharacterNotebook(memory);
-            // Commit one verified character file, not all SillyTavern settings.
-            if (sharedNotebookChanged) {
-                pendingNotebookWrites.set(notebookKey, previousCopy);
+            const indexRegistrationPending = previousNotebook && !notebookFileIndex.keys.includes(notebookKey);
+            if (sharedNotebookChanged || indexRegistrationPending) {
+                const previousRevision = notebookFileRevisions[notebookKey];
+                pendingNotebookWrites.set(notebookKey, previousNotebook);
                 try {
-                    await writeCurrentNotebookFile(notebookKey);
+                    await writeCurrentNotebookFile(notebookKey, sharedNotebookChanged);
                 } catch (error) {
-                    if (previousCopy) notebookFiles[notebookKey] = previousCopy;
-                    else delete notebookFiles[notebookKey];
-                    if (beforeFingerprint === undefined) attachedNotebookFingerprints.delete(memory);
-                    else attachedNotebookFingerprints.set(memory,beforeFingerprint);
+                    // An index failure can follow a verified primary write.
+                    // Keep that revision so the next save can retry registration.
+                    if (notebookFileRevisions[notebookKey] === previousRevision) {
+                        if (previousNotebook) notebookFiles[notebookKey] = previousNotebook;
+                        else delete notebookFiles[notebookKey];
+                        if (beforeFingerprint === undefined) attachedNotebookFingerprints.delete(memory);
+                        else attachedNotebookFingerprints.set(memory,beforeFingerprint);
+                    }
                     throw error;
                 } finally {
                     pendingNotebookWrites.delete(notebookKey);
@@ -3262,6 +3137,8 @@ Create ${config.discoveryRange} distinct discoveries that become newly visible a
 
 A discovery is one concrete person, creature, object, message, changed place, or sign of an incident that is not yet represented by the returned locations, footsteps, or quests. Treat the map, recent roleplay, character card, and persona as continuity evidence. Every result adds one new external state that follows from that evidence.
 
+For each established named person, use their latest roleplay location across focus, observation, and participants. Older map footprints only fill gaps. If roleplay places someone elsewhere, do not invent a trip or return to create a discovery. Keep the person at their new location or use a trace or someone already on-site.
+
 Every discovery must answer five practical questions:
 1. focus and focusContext: exactly what was found, who or what it is, and why it belongs at this location;
 2. evidenceLevel: choose "confirmed" only for details explicitly seen, said, or established in the supplied recent roleplay. Use "rumor" for second-hand claims and "inferred" for AI conjecture or plausible off-screen states. A previous AI-generated map alone cannot confirm a new discovery.
@@ -3312,7 +3189,7 @@ ${getPersonaSummary() || '(unavailable)'}
 [Recent roleplay]
 ${getChatSnapshot(10) || '(no recent roleplay)'}
 
-Return JSON only.`;
+Check each named participant against the last known position in the recent roleplay, then return JSON only.`;
 }
 
 const FOOTSTEP_PROFILE_SCHEMA = {
@@ -4582,9 +4459,7 @@ async function addSearchResultToMap(result) {
     }
     if (isMapOverlayVisible() && getExistingMemory() === memory) refreshMapCanvasMarkers(memory);
     if (getExistingMemory() === memory) selectLocation(locationId, memory);
-    toast(isBonbonTheme()
-        ? mapUiFormat('piecePlaced', result.name)
-        : mapUiFormat('signalShown', result.name), 'success');
+    toast(mapUiFormat('signalShown', result.name), 'success');
 }
 
 function uniqueFootsteps(list) {
@@ -4625,9 +4500,7 @@ async function trackFootstep(footstepId) {
     };
     upsertTrackedPerson(tracked);
     if (!await saveMemory(memory) || getExistingMemory() !== memory || !lifecycleEnabled) return;
-    toast(isBonbonTheme()
-        ? mapUiFormat('routeCardSaved', tracked.name)
-        : mapUiFormat('trackFuture', tracked.name), 'success');
+    toast(mapUiFormat('trackFuture', tracked.name), 'success');
     renderNotebookPanel();
 }
 
@@ -4652,9 +4525,7 @@ async function trackPersonFromResult(result) {
     };
     upsertTrackedPerson(tracked);
     if (!await saveMemory(memory) || getExistingMemory() !== memory || !lifecycleEnabled) return;
-    toast(isBonbonTheme()
-        ? mapUiFormat('routeCardSaved', tracked.name)
-        : mapUiFormat('trackFuture', tracked.name), 'success');
+    toast(mapUiFormat('trackFuture', tracked.name), 'success');
     renderNotebookPanel();
 }
 
@@ -4739,7 +4610,7 @@ function renderFailurePanel(title = '지도 생성 실패', detail = '처리 중
             <div class="mma-spell-top">
                 <div class="mma-brand">${escapeHtml(theme.shortLabel)}</div>
                 <div class="mma-spell-actions">
-                    <button class="mma-managed-button mma-close-button" data-action="close" aria-label="${isBonbonTheme() ? '게임 상자 닫기' : '닫기'}" title="${isBonbonTheme() ? '게임 상자 닫기' : '닫기'}">${escapeHtml(theme.closeText)}</button>
+                    <button class="mma-managed-button mma-close-button" data-action="close" aria-label="닫기" title="닫기">${escapeHtml(theme.closeText)}</button>
                 </div>
             </div>
             <div class="mma-parchment-center">
@@ -5215,15 +5086,16 @@ function refreshTrackedRoute(memoryArg = null) {
     const memory = memoryArg || ensureMemory();
     const map = memory.map;
     if (!isValidMapData(map)) return;
-    const positions = isBonbonTheme() ? getBonbonJourneyPositions(map.locations.length) : getNodePositions(map.locations.length);
+    const positions = mapMarkerPositions.get(canvas) || getNodePositions(map.locations.length);
+    const previousLegend = canvas.querySelector('.mma-tracked-route-legend');
     drawTrackedRoute(canvas, map, positions, memory);
+    if (canvas.querySelector('.mma-tracked-route-legend') !== previousLegend) queueMapMarkerLayout(canvas, true);
     if (!clear) {
         const button = document.createElement('button');
         button.dataset.action = 'clear-route';
         button.title = '지도에서 동선 숨기기';
         button.setAttribute('aria-label', button.title);
         button.innerHTML = mapControlIcon('eye-slash', '×');
-        button.addEventListener('click', clearTrackedRoute);
         toolbar.insertBefore(button, toolbar.querySelector('[data-action="recommend"]'));
     }
 }
@@ -5242,7 +5114,7 @@ function showTrackedRoute(key) {
         clearTrackedRoute();
         return;
     }
-    const pos = isBonbonTheme() ? getBonbonJourneyPositions(map.locations.length) : getNodePositions(map.locations.length);
+    const pos = getNodePositions(map.locations.length);
     if (!getTrackedRouteSegments(tracked, map, pos).length) {
         toast(mapUiFormat('routeNeedsPoints'), 'info');
         return;
@@ -5537,10 +5409,13 @@ function refreshVisibleMapAfterBackgroundUpdate({ locationId = '', forceMapView 
     // Keep the panel the user is currently reading. Only refresh that panel
     // when it is still the exact place which just finished updating.
     const memory = ensureMemory();
+    syncMapHeader(memory);
     refreshMapCanvasMarkers(memory);
     refreshMapGenerationControls();
     if (locationId && isViewingLocationPanel(locationId)) {
         renderLocationPanel(locationId, memory);
+    } else if (panel.firstElementChild?.dataset.mmaDirectQuests === 'all') {
+        renderAllQuests(memory);
     } else if (!locationId && isViewingLocationPanel()) {
         const selectedLocationId = memory.selectedLocationId;
         if (selectedLocationId) renderLocationPanel(selectedLocationId, memory);
@@ -5871,10 +5746,10 @@ async function reviewLocationIconsWithAi(map, options = {}) {
     if (!locations.length) return false;
     const allIds = locations.map(location => String(location?.id || '')).filter(Boolean);
     if (allIds.length !== locations.length) return false;
-    const requestedTargetIds = Array.isArray(options.targetLocationIds)
+    const ids = Array.isArray(options.targetLocationIds)
         ? uniqueStrings(options.targetLocationIds.map(id => String(id || '').trim()).filter(Boolean), 12)
-        : [];
-    const ids = requestedTargetIds.length ? requestedTargetIds : allIds;
+        : allIds;
+    if (!ids.length) return false;
     const allIdSet = new Set(allIds);
     if (ids.some(id => !allIdSet.has(id))) return false;
 
@@ -5939,55 +5814,59 @@ async function withConnectionProfile(fn) {
 // Prior map observations are context, not automatically established roleplay facts.
 function buildMapContinuationMemory(previousMap, memory) {
     if (!isValidMapData(previousMap)) return '';
+    const locationNames = new Map(previousMap.locations.map(location => [location.id, location.name]));
     const locations = (previousMap.locations || []).map(location => ({
         name: location.name,
+        icon: location.icon,
         situation: stripLong(location.situation, 220),
         details: stripLong(location.details, 120),
         people: (location.present || []).slice(0, 6),
         clues: (location.clues || []).slice(0, 5),
     }));
-    const events = (previousMap.events || []).map(event => {
-        const place = previousMap.locations.find(location => location.id === event.locationId);
-        return {
-            title: event.title,
-            location: place?.name || '',
-            proposedState: String(event.status || 'available'),
-            summary: stripLong(event.summary, 230),
-            details: stripLong(event.details, 120),
-        };
-    });
+    const events = (previousMap.events || []).map(event => ({
+        title: event.title,
+        location: locationNames.get(event.locationId) || '',
+        proposedState: String(event.status || 'available'),
+        summary: stripLong(event.summary, 230),
+        details: stripLong(event.details, 120),
+        reward: stripLong(event.reward, 180),
+    }));
     const footsteps = (previousMap.footsteps || []).map(footstep => ({
         name: footstep.label,
-        location: previousMap.locations.find(location => location.id === footstep.locationId)?.name || '',
+        location: locationNames.get(footstep.locationId) || '',
         activity: stripLong(footstep.status, 130),
     }));
-    const discoveries = (memory?.discoveries || []).slice(0, 12).map(item => ({
-        name: item.title,
+    const discoveryHistory = memory?.discoveryHistory?.length ? memory.discoveryHistory : memory?.discoveries;
+    const representedDiscoveries = (discoveryHistory || []).slice(0, 12).map(item => ({
+        name: item.title || item.titleKey || item.focus,
         location: item.locationName,
-        observation: stripLong(item.observation, 130),
-        evidence: item.evidenceLevel || 'inferred',
+        outcome: item.outcome || 'shown',
     }));
-    return '\n\n[Previous map: continuity reference, not unquestionable canon]\n'
+    return '\n\n[Previous map: proposal and identity reference]\n'
         + JSON.stringify({
             area: previousMap.regionName,
             time: previousMap.timeHint,
+            previousCurrentLocation: locationNames.get(previousMap.currentLocationId) || '',
             overview: stripLong(previousMap.worldSummary, 250),
-            locations, footsteps, events, discoveries,
+            locations, footsteps, events,
         })
-        + '\nKeep established names and confirmed geography consistent when still in the same mapped area. Update current activities, positions, and conditions only when the more recent roleplay supplies a reason. Previous map quests and discoveries are proposed observations, not automatically completed events or user-accepted canon. Do not silently resolve them, invent off-screen outcomes, force a quest, or retell old events as newly discovered facts. If the scene moves to a different region, map that new region instead. Recent roleplay and explicitly confirmed facts take priority over old map guesses.\n';
+        + '\nKeep established names and confirmed geography consistent when still in the same mapped area. Update current activities, positions, and conditions only when the more recent roleplay supplies a reason. Previous map quests and discoveries are proposed observations, not automatically completed events or user-accepted canon. Do not silently resolve them, invent off-screen outcomes, force a quest, or retell old events as newly discovered facts. If the scene moves to a different region, map that new region instead. Recent roleplay and explicitly confirmed facts take priority over old map guesses. Preserve exact names and unresolved quest identities and rewards; keep existing suitable place emojis.\n'
+        + '\n[Already shown discoveries: exclusion list]\n'
+        + JSON.stringify(representedDiscoveries)
+        + '\nDo not reuse a listed discovery as a current location clue, scene detail, or quest. Refer to it only if recent roleplay independently establishes its present state. A notebook or reflection outcome alone does not mean anyone found, took, used, or resolved it in roleplay.\n';
 }
 
 // Identity alignment only for exact names; never join lookalike NPCs or places.
 function sameContinuedMapArea(previousMap, nextMap) {
-    const a = normalizeDiscoveryText(previousMap?.regionName);
-    const b = normalizeDiscoveryText(nextMap?.regionName);
+    const a = exactPresentTextKey(previousMap?.regionName);
+    const b = exactPresentTextKey(nextMap?.regionName);
     if (!a || !b) return false; // An unknown area is not safe to merge by name.
     return a === b || (a.length >= 6 && b.includes(a)) || (b.length >= 6 && a.includes(b));
 }
 
 function preserveContinuedMapIdentities(previousMap, nextMap) {
     if (!isValidMapData(previousMap) || !isValidMapData(nextMap) || !sameContinuedMapArea(previousMap, nextMap)) return nextMap;
-    const key = value => normalizeDiscoveryText(value);
+    const key = exactPresentTextKey;
     const oldLocations = new Map(previousMap.locations.map(location => [key(location.name), location]));
     const idChanges = new Map();
     const usedIds = new Set();
@@ -6007,11 +5886,11 @@ function preserveContinuedMapIdentities(previousMap, nextMap) {
     for (const event of nextMap.events || []) event.locationId = relinkId(event.locationId);
     const prevEvents = new Map((previousMap.events || []).map(event => {
         const loc = previousMap.locations.find(l => l.id === event.locationId);
-        return [key(event.title) + '|' + key(loc?.name), event];
+        return [JSON.stringify([key(event.title), key(loc?.name)]), event];
     }));
     for (const event of nextMap.events || []) {
         const loc = nextMap.locations.find(l => l.id === event.locationId);
-        const prior = prevEvents.get(key(event.title) + '|' + key(loc?.name));
+        const prior = prevEvents.get(JSON.stringify([key(event.title), key(loc?.name)]));
         if (prior) {
             event.id = prior.id;
             event.status = prior.status || 'available';
@@ -6159,11 +6038,17 @@ async function generateMap(force = false, options = {}) {
             preserveReviewedMapThread(normalizedMap, factContract);
             if (continuePrevious) preserveContinuedMapIdentities(startMap, normalizedMap);
             await repairFootstepRosterIfNeeded(normalizedMap, outputMode, job);
+            const previousIcons = continuePrevious && sameContinuedMapArea(startMap, normalizedMap)
+                ? new Map(startMap.locations.map(location => [String(location.id), location.icon]))
+                : null;
             await reviewLocationIconsWithAi(normalizedMap, {
                 job,
                 startChatSignature,
                 startMap,
                 startMapRevision,
+                targetLocationIds: previousIcons ? normalizedMap.locations
+                    .filter(location => location.icon === '📍' || previousIcons.get(String(location.id)) !== location.icon)
+                    .map(location => location.id) : undefined,
             });
             const finalChatSignature = getStableChatSignature();
             if (startChatSignature && finalChatSignature && startChatSignature !== finalChatSignature) {
@@ -6221,11 +6106,9 @@ async function generateMap(force = false, options = {}) {
             syncExtensionPrompt();
             const rendered = refreshVisibleMapAfterBackgroundUpdate({ forceMapView: !hadMapBefore });
             if (force || !rendered) {
-                toast(isBonbonTheme()
-                    ? (force ? '게임판을 새로 배치했습니다.' : '게임판 준비가 끝났습니다.')
-                    : isModernTheme()
-                        ? (force ? '현재 작전 구역의 위치 신호를 다시 확보했습니다.' : getMapActivationCompleteText())
-                        : (force ? '지도 새로고침이 완료되었습니다.' : '지도 출력이 완료되었습니다.'), 'success');
+                toast(isModernTheme()
+                    ? (force ? '현재 작전 구역의 위치 신호를 다시 확보했습니다.' : getMapActivationCompleteText())
+                    : (force ? '지도 새로고침이 완료되었습니다.' : '지도 출력이 완료되었습니다.'), 'success');
             }
         });
     } finally {
@@ -6350,9 +6233,7 @@ async function generateDiscoveries() {
                 refreshMapCanvasMarkers(memory);
                 renderDiscoveryListPanel();
             }
-            toast(isBonbonTheme()
-                ? mapUiFormat('boardDiscoveries', items.length)
-                : mapUiFormat('showDiscoveryCount', localizeMapUiText(ui.panelTitle), items.length), 'success');
+            toast(mapUiFormat('showDiscoveryCount', localizeMapUiText(ui.panelTitle), items.length), 'success');
             pushDebugLog('discovery.generate.success', '주변 발견을 저장했습니다.', {
                 outputMode,
                 count: items.length,
@@ -6394,26 +6275,30 @@ async function refreshLocation(locationId) {
                 toast('장소 새로고침에 실패했습니다. 다시 시도하십시오.', 'warning');
                 return;
             }
+            // The place's identity is fixed in a local refresh. Recover its
+            // emoji during the primary request if a legacy map has none.
+            const previousIcon = normalizeLiteralEmoji(location.icon);
+            const icon = previousIcon && previousIcon !== '📍' ? previousIcon : normalizeLiteralEmoji(parsed.location.icon, '📍');
             const normalized = normalizeMap({
                 ...map,
-                // The focused review below may replace it, but an optional
-                // review failure must not discard the place's last valid icon.
                 locations: map.locations.map(l => l.id === locationId ? {
                     ...parsed.location,
                     id: location.id,
                     name: location.name,
-                    icon: location.icon,
+                    icon,
                 } : l),
-                events: mergeLocationEvents(map.events, parsed.events || [], locationId),
+                events: mergeLocationEvents(map.events, parsed.events || [], locationId, memory.managedItems),
                 footsteps: mergeLocationFootsteps(map.footsteps, parsed.footsteps || [], locationId),
             }, {preserveEventStatuses:new Map(map.events.map(event=>[event.id,event.status]))});
-            await reviewLocationIconsWithAi(normalized, {
-                job,
-                startChatSignature,
-                startMap: map,
-                startMapRevision,
-                targetLocationIds: [locationId],
-            });
+            if (icon === '📍') {
+                await reviewLocationIconsWithAi(normalized, {
+                    job,
+                    startChatSignature,
+                    startMap: map,
+                    startMapRevision,
+                    targetLocationIds: [locationId],
+                });
+            }
             assertCurrentMapGeneration(job);
             assertChatSignatureUnchanged(startChatSignature, 'location.refresh');
             assertMapStateUnchanged(map, startMapRevision, 'location.refresh');
@@ -6434,9 +6319,7 @@ async function refreshLocation(locationId) {
             assertCurrentMapGeneration(job);
             syncExtensionPrompt();
             refreshVisibleMapAfterBackgroundUpdate({ locationId });
-            toast(isBonbonTheme()
-                ? mapUiFormat('tileRefreshed', location.name)
-                : mapUiFormat('locationRefreshed', location.name), 'success');
+            toast(mapUiFormat('locationRefreshed', location.name), 'success');
         });
     } finally {
         finishMapGeneration(job);
@@ -6511,7 +6394,7 @@ function normalizeFootstepProfile(raw, footstep) {
 function getFootstepLoaderText(footstep) {
     const label = footstep?.visibleName === false ? '???' : (footstep?.label || localizeMapUiText('타겟'));
     if (isModernTheme()) return mapUiFormat('inspectTarget', label);
-    if (isBonbonTheme()) return mapUiFormat('inspectPiece', label);
+    if (!isMarauderTheme()) return mapUiFormat('inspectTarget', label);
     return mapUiFormat('inspectFootstep', label);
 }
 
@@ -6580,19 +6463,23 @@ async function handleFootstepClick(footstepId) {
     const revision = memory.mapRevision;
     const panel = document.getElementById('mma-side-panel')?.firstElementChild;
     const current = () => lifecycleEnabled && getExistingMemory() === memory && memory.map === map && memory.mapRevision === revision && isMapOverlayVisible() && document.getElementById('mma-side-panel')?.firstElementChild === panel;
+    const revealProfile = profile => {
+        if (profile && current()) {
+            renderFootstepPanel(footstepId);
+            revealMapDetail();
+        }
+    };
     const footstep = map?.footsteps?.find(fp => fp.id === footstepId);
     if (!footstep) return;
     if (memory.footstepProfiles?.[footstepId] && isFootstepProfileCurrent(memory.footstepProfiles[footstepId], footstep, memory.map)) {
-        const profile = await getOrGenerateFootstepProfile(footstepId);
-        if (profile && current()) renderFootstepPanel(footstepId);
+        revealProfile(await getOrGenerateFootstepProfile(footstepId));
         return;
     }
     const label = footstep.visibleName === false ? '???' : footstep.label;
     const hint = getFootstepActivationHint(footstep);
     const confirmMessage = mapUiFormat('footstep', label) + (hint ? mapUiFormat('signal', hint) : '');
     if (!await askMapConfirmation(confirmMessage) || !current()) return;
-    const profile = await getOrGenerateFootstepProfile(footstepId);
-    if (profile && current()) renderFootstepPanel(footstepId);
+    revealProfile(await getOrGenerateFootstepProfile(footstepId));
 }
 
 
@@ -6606,6 +6493,7 @@ function renderFootstepPanel(footstepId) {
     if (!isMapOverlayVisible()) return;
     const panel = document.getElementById('mma-side-panel');
     if (!panel) return;
+    syncQuestViewButton(false);
     const memory = ensureMemory();
     const map = memory.map;
     const footstep = map?.footsteps?.find(fp => fp.id === footstepId);
@@ -6620,7 +6508,7 @@ function renderFootstepPanel(footstepId) {
     panel.innerHTML = `
         <div class="mma-place-card mma-footstep-card">
             <header class="mma-place-header">
-                <div><span class="mma-place-icon">${isModernTheme() ? '●' : (isBonbonTheme() ? '<span class="mma-bonbon-mini-pawn" aria-hidden="true">♟</span>' : '👣')}</span><strong>${escapeHtml(profile.name)}</strong></div>
+                <div><span class="mma-place-icon">${isMarauderTheme() ? '👣' : '●'}</span><strong>${escapeHtml(profile.name)}</strong></div>
                 <button aria-label="위치 카드로 돌아가기" title="위치 카드로 돌아가기" data-action="back">${mapControlIcon('reply', '↩')}</button>
             </header>
             <section class="mma-info-block">
@@ -6700,21 +6588,35 @@ function renderFootstepActionPanel(footstepId) {
 }
 
 
-function isManagedSource(sourceId) {
-    const memory = ensureMemory();
-    return memory.managedItems.some(item => item.sourceId === sourceId && item.status !== 'ignored');
-}
+function mergeLocationEvents(oldEvents, newEvents, locationId, managedItems = []) {
+    const previous = oldEvents || [];
+    const managedSources = new Set(managedItems.filter(item => item.status !== 'ignored').map(item => item.sourceId));
+    const keep = previous.filter(event => event.locationId !== locationId || managedSources.has(`event:${event.id}`) || event.status === 'ignored');
+    const next = newEvents?.[0];
+    if (!next || keep.some(event => event.locationId === locationId && event.status !== 'ignored')) return keep;
 
-function mergeLocationEvents(oldEvents, newEvents, locationId) {
-    const keep = (oldEvents || []).filter(e => e.locationId !== locationId || isManagedSource(`event:${e.id}`) || e.status === 'ignored');
-    const keptAtLocation = keep.some(e => e.locationId === locationId && e.status !== 'ignored');
-    const fresh = keptAtLocation ? [] : (newEvents || []).slice(0, 1).map((e, i) => ({ ...e, locationId: locationId, id: e.id || `${locationId}-event-${Date.now()}-${i}`, status: e.status || 'available' }));
-    return [...keep, ...fresh].slice(0, 14);
+    const title = exactPresentTextKey(next.title);
+    const prior = title && previous.find(event => event.locationId === locationId && exactPresentTextKey(event.title) === title);
+    if (prior?.status === 'ignored') return keep;
+    return [...keep, {
+        ...next,
+        locationId,
+        id: prior?.id || next.id || `${locationId}-event-${Date.now()}-0`,
+        status: prior?.status || next.status || 'available',
+    }].slice(0, 14);
 }
 
 function mergeLocationFootsteps(oldFootsteps, newFootsteps, locationId) {
-    const keep = (oldFootsteps || []).filter(fp => fp.locationId !== locationId);
-    const fresh = (newFootsteps || []).map((fp, i) => ({ ...fp, locationId: fp.locationId || locationId, id: fp.id || `${locationId}-foot-${Date.now()}-${i}` }));
+    const previous = oldFootsteps || [];
+    const keep = previous.filter(footstep => footstep.locationId !== locationId);
+    const localIds = new Map(previous.filter(footstep => footstep.locationId === locationId && footstep.visibleName !== false)
+        .map(footstep => [exactPresentTextKey(footstep.label), footstep.id]));
+    const stamp = Date.now();
+    const fresh = (newFootsteps || []).map((footstep, i) => ({
+        ...footstep,
+        locationId,
+        id: localIds.get(exactPresentTextKey(footstep.label)) || footstep.id || `${locationId}-foot-${stamp}-${i}`,
+    }));
     return [...keep, ...fresh].slice(0, FOOTSTEP_LIMIT);
 }
 
@@ -6909,30 +6811,9 @@ async function withLoader(message, fn, options = {}) {
     }
 }
 
-function showBonbonToast(message, type = 'info') {
-    if (!isBonbonTheme()) return false;
-    const layer = document.getElementById('mma-map-toast-layer');
-    if (!layer) return false;
-    const safeType = ['success', 'warning', 'error', 'info'].includes(type) ? type : 'info';
-    const item = document.createElement('div');
-    item.className = `mma-map-toast mma-map-toast-bonbon mma-map-toast-${safeType} ${safeType}`;
-    item.setAttribute('role', safeType === 'error' ? 'alert' : 'status');
-    item.textContent = String(message || '');
-    layer.appendChild(item);
-    while (layer.children.length > 3) layer.children[0]?.remove();
-    requestAnimationFrame(() => item.classList.add('mma-map-toast-visible'));
-    const visibleMs = safeType === 'error' ? 4800 : 3000;
-    setTimeout(() => {
-        item.classList.remove('mma-map-toast-visible');
-        setTimeout(() => item.remove(), 220);
-    }, visibleMs);
-    return true;
-}
-
 function toast(message, type = 'info') {
     try {
         message = localizeMapUiText(String(message || ''));
-        if (showBonbonToast(message, type)) return;
         const ctx = stContext();
         if (ctx.toastr?.[type]) ctx.toastr[type](message);
         else if (globalThis.toastr?.[type]) globalThis.toastr[type](message);
@@ -7044,6 +6925,7 @@ function endMapResize(event) {
     });
     canvas?.classList.remove('mma-map-resizing');
     mapResizeState = null;
+    if (canvas && isMapOverlayVisible()) queueMapMarkerLayout(canvas);
 }
 
 function wireMapResizeHandle(root = document) {
@@ -7060,12 +6942,11 @@ function createRoot() {
     root.id = EXTENSION_ROOT_ID;
     root.innerHTML = `
         <div id="mma-overlay" class="mma-hidden" aria-hidden="true">
-            <div id="mma-window" role="dialog" aria-label="Map / S.H.I.E.L.D. Field Locator / Bonbon Board">
-                <div id="mma-busy" class="mma-hidden"><span class="mma-spinner"></span><span id="mma-busy-text">지도 확인 중...</span></div>
+            <div id="mma-window" role="dialog" aria-label="Map / S.H.I.E.L.D. Field Locator / Around">
+                <div id="mma-busy" class="mma-hidden" role="status"><span class="mma-spinner" aria-hidden="true"></span><span id="mma-busy-text">지도 확인 중...</span></div>
                 <div id="mma-content"></div>
             </div>
         </div>
-        <div id="mma-map-toast-layer" class="mma-map-toast-layer" aria-live="polite" aria-atomic="false"></div>
     `;
     document.body.appendChild(root);
     setupOverlayDebugObserver();
@@ -7083,27 +6964,40 @@ async function openMap() {
     const epoch = lifecycleEpoch;
     const signature = getStableChatSignature();
     const metadata = safeContext()?.chatMetadata;
+    if (mapOpenRequest?.epoch === epoch && mapOpenRequest.signature === signature && mapOpenRequest.metadata === metadata) return;
+    const request = { epoch, signature, metadata };
+    mapOpenRequest = request;
+    const isCurrent = () => mapOpenRequest === request && lifecycleEnabled && epoch === lifecycleEpoch &&
+        signature === getStableChatSignature() && metadata === safeContext()?.chatMetadata;
     try {
-        setupDebugHooks();
         pushDebugLog('openMap.start', '지도를 여는 중입니다.');
         if (!isContextReady()) {
             pushDebugLog('openMap.notReady', 'SillyTavern context is not ready yet.');
             console.warn('[MarauderMap] SillyTavern context is not ready yet.');
             return;
         }
+        setupDebugHooks();
         getSettings();
         createRoot();
         observeMapUiLocale(document.getElementById(EXTENSION_ROOT_ID));
         applyFontScale();
         applyThemeClass();
         const overlay = document.getElementById('mma-overlay');
+        const wasClosed = overlay?.classList.contains('mma-hidden');
         overlay?.classList.remove('mma-hidden');
         overlay?.setAttribute('aria-hidden', 'false');
-        startMarauderSerifProtection();
-        setBusy(true, '공용 수첩 저장소 확인 중...');
-        try { await ensureNotebookStorage(); }
-        finally { if (lifecycleEnabled && epoch === lifecycleEpoch && metadata === safeContext()?.chatMetadata) setBusy(false); }
-        if (!lifecycleEnabled || epoch !== lifecycleEpoch || signature !== getStableChatSignature() || metadata !== safeContext()?.chatMetadata || !overlay?.isConnected || overlay.classList.contains('mma-hidden')) return;
+        if (wasClosed) {
+            const dialog = document.getElementById('mma-window');
+            if (dialog) dialog.scrollTop = 0;
+            const content = document.getElementById('mma-content');
+            if (content) content.scrollTop = 0;
+        }
+        if (notebookStorageInit || !notebookFilesReady) {
+            setBusy(true, '공용 수첩 저장소 확인 중...');
+            try { await ensureNotebookStorage(); }
+            finally { if (isCurrent()) setBusy(false); }
+        }
+        if (!isCurrent() || !overlay?.isConnected || overlay.classList.contains('mma-hidden')) return;
         const memory = ensureMemory();
         pushDebugLog('openMap.visible', '지도 오버레이를 표시했습니다.', {
             theme: getThemeKey(),
@@ -7115,13 +7009,18 @@ async function openMap() {
     } catch (error) {
         pushDebugLog('openMap.error', '지도 열기 실패', error);
         console.error('[MarauderMap] openMap failed:', error);
-        if (lifecycleEnabled && epoch === lifecycleEpoch && metadata === safeContext()?.chatMetadata) renderFailurePanel('공용 수첩 저장소 오류', '공용 수첩 파일을 확인하지 못했습니다. 지도 데이터는 삭제되지 않았습니다.');
+        if (isCurrent()) renderFailurePanel('공용 수첩 저장소 오류', '공용 수첩 파일을 확인하지 못했습니다. 지도 데이터는 삭제되지 않았습니다.');
+    } finally {
+        if (mapOpenRequest === request) mapOpenRequest = null;
     }
 }
 
 function closeMap(reason = 'manual') {
     // Closing only hides the overlay. A requested map keeps generating in the
     // background and will be saved for the user to open after it completes.
+    if (mapOpenRequest) setBusy(false);
+    mapOpenRequest = null;
+    (window.visualViewport || window).removeEventListener('resize', handleMapViewportResize);
     activeMapConfirmation?.();
     if (mapResizeState) endMapResize();
     const overlay = document.getElementById('mma-overlay');
@@ -7133,7 +7032,6 @@ function closeMap(reason = 'manual') {
     });
     overlay?.classList.add('mma-hidden');
     overlay?.setAttribute('aria-hidden', 'true');
-    stopMarauderSerifProtection();
     const root = document.getElementById(EXTENSION_ROOT_ID);
     mapLocaleObservers.get(root)?.disconnect();
     mapLocaleObservers.delete(root);
@@ -7159,9 +7057,8 @@ function renderSpellScreen() {
     }
     const memory = ensureMemory();
     const theme = getThemeConfig();
-    const discoveryUi = getDiscoveryUiConfig();
-    const modern = isModernTheme();
-    const bonbon = isBonbonTheme();
+    const modern = theme.key === 'modern';
+    const around = theme.key === 'around';
     applyThemeClass();
     const activationNotice = modern ? `
                 <div class="mma-tracker-warning" aria-label="내부 위치 신호망 접근 통지">
@@ -7172,51 +7069,24 @@ function renderSpellScreen() {
                     <p class="mma-warning-copy">승인되지 않은 접근, 신원 위조, 로그 변조 또는 임무 범위를 벗어난 추적은 단말 격리와 즉시 보안 조사의 사유가 됩니다.</p>
                     <p class="mma-warning-question">요원 신원을 재확인하고 현장 위치 신호망을 개방하시겠습니까?</p>
                 </div>` : '';
-    const activateText = bonbon
-        ? (memory.map ? '봉봉보드 이어하기' : '봉봉보드 시작하기')
-        : modern
-            ? (memory.map ? '보안 인증 후 기록 복원' : theme.activateText)
-            : theme.activateText;
-    const activationButton = `
-                <button id="mma-spell-button" class="mma-spell-button" type="button">
-                    <span>${escapeHtml(activateText)}</span>
-                </button>`;
-    const bonbonCover = bonbon ? `
-                <div class="mma-bonbon-box-cover" aria-label="Bonbon Board 게임 상자 표지">
-                    <div class="mma-bonbon-cover-pieces" aria-hidden="true">
-                        <span class="mma-bonbon-cover-piece mma-bonbon-cover-piece-die">⚄</span>
-                        <span class="mma-bonbon-cover-piece mma-bonbon-cover-piece-key-card">${escapeHtml(discoveryUi.icon)}</span>
-                        <span class="mma-bonbon-cover-piece mma-bonbon-cover-piece-pawn"></span>
-                        <span class="mma-bonbon-cover-piece mma-bonbon-cover-piece-tile"></span>
-                    </div>
-                    <div class="mma-bonbon-cover-title">BONBON BOARD<span class="mma-bonbon-cover-title-die" aria-hidden="true">🎲</span></div>
-                    <span class="mma-bonbon-cover-side-label">전체 이용가 · 주사위 보드게임</span>
-                    <p class="mma-bonbon-cover-copy">상자를 열면 게임이 시작됩니다.</p>
-                    <p class="mma-bonbon-cover-copy">주사위를 굴려 이야기를 확장해 보세요.</p>
-                    <div class="mma-bonbon-cover-meta"><span>1인 이상</span><b aria-hidden="true">·</b><span>제한 시간 없음</span><b aria-hidden="true">·</b><span>정해진 경로 없음</span></div>
-                    ${activationButton}
-                </div>` : '';
+    const activateText = modern && memory.map ? '보안 인증 후 기록 복원' : theme.activateText;
     const readyHint = modern
-        ? (memory.map
-            ? '접근 승인 후 보관된 작전 구역 기록과 마지막 위치 신호를 복원합니다.'
-            : '접근 승인 후 현재 작전 구역의 인물 신호와 이동 경로를 스캔합니다.')
-        : bonbon
-            ? ''
-            : `${theme.readyHint} ${memory.map ? '저장된 지도 메모리를 다시 펼칩니다.' : '현재 장면을 읽어 새 지도를 만듭니다.'}`;
+        ? (memory.map ? '접근 승인 후 보관된 작전 구역 기록과 마지막 위치 신호를 복원합니다.' : '접근 승인 후 현재 작전 구역의 인물 신호와 이동 경로를 스캔합니다.')
+        : (theme.readyHint ? `${theme.readyHint} ${memory.map ? '저장된 지도 메모리를 다시 펼칩니다.' : '현재 장면을 읽어 새 지도를 만듭니다.'}` : '');
     content.innerHTML = `
         <section class="mma-spell-screen">
             <div class="mma-spell-top">
                 <div class="mma-brand">${escapeHtml(theme.shortLabel)}</div>
                 <div class="mma-spell-actions">
-                    ${!bonbon && hasPreviousMapSnapshot(memory) ? `<button class="mma-managed-button mma-restore-previous-button" data-action="restore-previous-map" title="${modern ? '직전 위치 신호 기록 복원' : '이전 지도 불러오기'}" aria-label="${modern ? '직전 위치 신호 기록 복원' : '이전 지도 불러오기'}">${mapControlIcon('reply', '↩')}</button>` : ''}
-                    <button class="mma-managed-button mma-close-button" data-action="close" aria-label="${bonbon ? '게임 상자 닫기' : '닫기'}" title="${bonbon ? '게임 상자 닫기' : '닫기'}">${escapeHtml(theme.closeText)}</button>
+                    ${hasPreviousMapSnapshot(memory) ? `<button class="mma-managed-button mma-restore-previous-button" data-action="restore-previous-map" title="${modern ? '직전 위치 신호 기록 복원' : '이전 지도 불러오기'}" aria-label="${modern ? '직전 위치 신호 기록 복원' : '이전 지도 불러오기'}">${mapControlIcon('reply', '↩')}</button>` : ''}
+                    <button class="mma-managed-button mma-close-button" data-action="close" aria-label="닫기" title="닫기">${escapeHtml(theme.closeText)}</button>
                 </div>
             </div>
-            <div class="mma-parchment-center ${modern ? 'mma-tracker-center' : ''} ${bonbon ? 'mma-bonbon-center' : ''}">
-                ${bonbon ? '' : `<div class="mma-blank-note">${escapeHtml(theme.idleNote)}</div>`}
+            <div class="mma-parchment-center ${modern ? 'mma-tracker-center' : ''}">
+                ${around ? '<span class="mma-around-activation-pin" aria-hidden="true">⌖</span>' : ''}
+                ${theme.idleNote && !modern ? `<div class="mma-blank-note">${escapeHtml(theme.idleNote)}</div>` : ''}
                 ${activationNotice}
-                ${bonbonCover}
-                ${bonbon ? '' : activationButton}
+                <button id="mma-spell-button" class="mma-spell-button" type="button"><span>${escapeHtml(activateText)}</span></button>
                 ${readyHint ? `<p class="mma-spell-hint">${escapeHtml(readyHint)}</p>` : ''}
             </div>
         </section>
@@ -7264,11 +7134,9 @@ function wireSpellButton() {
                 current.classList.remove('mma-casting');
                 const currentLabel = current.querySelector('span');
                 if (currentLabel) {
-                    currentLabel.textContent = isBonbonTheme() && ensureMemory().map
-                        ? '봉봉보드 이어하기'
-                        : isModernTheme() && ensureMemory().map
-                            ? '보안 인증 후 기록 복원'
-                            : getThemeConfig().activateText;
+                    currentLabel.textContent = isModernTheme() && ensureMemory().map
+                        ? '보안 인증 후 기록 복원'
+                        : getThemeConfig().activateText;
                 }
             }
         }
@@ -7280,9 +7148,9 @@ function wireSpellButton() {
     });
 }
 
-function stopHoldVisual() {
-    document.getElementById('mma-spell-button')?.classList.remove('mma-holding');
-}
+// These are view controls. Keep them out of chat metadata and the shared notebook.
+let showMapPeople = true;
+let showMapDiscoveries = true;
 
 function renderMapView() {
     if (!isMapOverlayVisible()) return;
@@ -7304,24 +7172,24 @@ function renderMapView() {
     }
     if (!memory.selectedLocationId || !map.locations.some(l => l.id === memory.selectedLocationId)) {
         const previousSelection = memory.selectedLocationId;
-        memory.selectedLocationId = map.currentLocationId || map.locations[0]?.id || null;
+        memory.selectedLocationId = map.locations.find(location => location.id === map.currentLocationId)?.id || map.locations[0]?.id || null;
         // A missing/stale saved selection is a real metadata change. Preserve
         // the original one-time persistence behavior, unlike no-op redraws.
         if (memory.selectedLocationId !== previousSelection) saveMemory(memory);
     }
-    const lastChecked = isModernTheme() && memory.generatedAt
-        ? `<small class="mma-last-checked" title="${escapeHtml(memory.generatedAt)}">마지막 확인 ${escapeHtml(formatCompactMapTime(memory.generatedAt))}</small>`
+    const lastChecked = theme.key === 'modern'
+        ? `<small class="mma-last-checked" ${memory.generatedAt ? '' : 'hidden'} title="${escapeHtml(memory.generatedAt || '')}">${memory.generatedAt ? escapeHtml(mapUiFormat('lastChecked', formatCompactMapTime(memory.generatedAt))) : ''}</small>`
         : '';
 
     content.innerHTML = `
         <section class="mma-map-screen">
             <header class="mma-toolbar">
                 <div>
-                    <div class="mma-brand small">${escapeHtml(theme.shortLabel)}${isBonbonTheme() ? '<span class="mma-bonbon-title-die" aria-hidden="true">🎲</span>' : ''}</div>
-                    <div class="mma-region">${escapeHtml(map.regionName)} <span>${escapeHtml(map.timeHint || '')}</span>${lastChecked}</div>
+                    <div class="mma-brand small">${mapControlIcon({ around: 'location-dot', modern: 'satellite-dish', marauder: 'map' }[theme.key], '⌖')}${escapeHtml(theme.shortLabel)}</div>
+                    <div class="mma-region"><span class="mma-region-name">${escapeHtml(map.regionName)}</span><span class="mma-region-time">${escapeHtml(map.timeHint || '')}</span>${lastChecked}</div>
                 </div>
                 <div class="mma-top-right">
-                    <button class="mma-managed-button mma-close-button" data-action="close" aria-label="${isBonbonTheme() ? '게임 상자 닫기' : '닫기'}" title="${isBonbonTheme() ? '게임 상자 닫기' : '닫기'}">${escapeHtml(theme.closeText)}</button>
+                    <button class="mma-managed-button mma-close-button" data-action="close" aria-label="닫기" title="닫기">${escapeHtml(theme.closeText)}</button>
                     <nav class="mma-toolbar-actions" aria-label="지도 버튼">
                         <button aria-label="${isModernTheme() ? '현재 작전 구역 위치 신호 다시 스캔' : '현재 지도를 이어서 갱신'}" title="${isModernTheme() ? '현재 작전 구역 위치 신호 다시 스캔' : '현재 지도를 이어서 갱신'}" data-action="refresh-all">${mapControlIcon('arrows-rotate', '↻')}</button>
                         <button aria-label="새 지도로 처음부터 다시 생성 (수첩은 유지)" title="새 지도로 처음부터 다시 생성 (수첩은 유지)" data-action="refresh-fresh">${mapControlIcon('file-circle-plus', '+')}</button>
@@ -7335,22 +7203,29 @@ function renderMapView() {
             </header>
             <div class="mma-world-summary">${escapeHtml(map.worldSummary)}</div>
             <main class="mma-map-layout">
-                <div class="mma-map-canvas" id="mma-map-canvas"><button id="mma-map-resize-handle" type="button" aria-label="지도판 세로 크기 조절" title="위아래로 드래그해 지도판 크기를 조절합니다."></button></div>
+                <div class="mma-map-column">
+                    <div class="mma-map-canvas" id="mma-map-canvas">
+                        <div class="mma-map-caption" data-mma-no-translate>${escapeHtml(map.regionName)}</div>
+                        <div class="mma-map-legend" aria-hidden="true"><span>현재 위치</span><span>선택 장소</span></div>
+                        <button type="button" class="mma-map-home" data-action="current-location" aria-label="현재 위치로 돌아가기" title="현재 위치로 돌아가기" ${map.currentLocationId ? '' : 'disabled'}>${mapControlIcon('location-crosshairs', '⌖')}</button>
+                        <button id="mma-map-resize-handle" type="button" aria-label="지도판 세로 크기 조절" title="위아래로 드래그해 지도판 크기를 조절합니다."></button>
+                    </div>
+                    <nav class="mma-map-filters" aria-label="지도 표시 옵션">
+                        <button type="button" data-action="toggle-people" aria-pressed="${showMapPeople}"><span>인물</span> <span data-count></span></button>
+                        <button type="button" data-action="toggle-discoveries" aria-pressed="${showMapDiscoveries}"><span>발견</span> <span data-count></span></button>
+                        <button type="button" data-action="all-quests" aria-pressed="false"><span>퀘스트</span> <span data-count></span></button>
+                        <button type="button" data-action="map-marker-list" hidden>표식 목록</button>
+                        <button type="button" class="mma-filter-home" data-action="current-location" aria-label="현재 위치로 돌아가기" title="현재 위치로 돌아가기" ${map.currentLocationId ? '' : 'disabled'}>${mapControlIcon('location-crosshairs', '⌖')} <span>현재 위치</span></button>
+                    </nav>
+                </div>
                 <aside class="mma-side-panel" id="mma-side-panel"></aside>
             </main>
         </section>
     `;
-    content.querySelector('[data-action="close"]')?.addEventListener('click', () => closeMap('close-button'));
-    content.querySelector('[data-action="refresh-all"]')?.addEventListener('click', () => generateMap(true));
-    content.querySelector('[data-action="refresh-fresh"]')?.addEventListener('click', async () => {
-        const accepted = await askMapConfirmation(mapUiFormat('fresh'));
-        if (accepted) generateMap(true, { freshStart: true });
-    });
-    content.querySelector('[data-action="restore-previous-map"]')?.addEventListener('click', () => restorePreviousMap());
-    content.querySelector('[data-action="clear-route"]')?.addEventListener('click', clearTrackedRoute);
-    content.querySelector('[data-action="recommend"]')?.addEventListener('click', () => renderRecommendationPanel());
-    content.querySelector('[data-action="notebook"]')?.addEventListener('click', renderNotebookPanel);
-    content.querySelector('[data-action="memory"]')?.addEventListener('click', renderMemoryPanel);
+    content.firstElementChild.addEventListener('click', handleMapViewClick);
+    const canvas = content.querySelector('#mma-map-canvas');
+    canvas.classList.toggle('mma-hide-people', !showMapPeople);
+    canvas.classList.toggle('mma-hide-discoveries', !showMapDiscoveries);
     renderCanvas(memory);
     selectLocation(memory.selectedLocationId, memory);
     refreshMapGenerationControls();
@@ -7362,8 +7237,308 @@ function renderMapView() {
     });
 }
 
+async function handleMapViewClick(event) {
+    const button = event.target.closest('button');
+    if (!button || button.disabled) return;
+    const action = button.dataset.action;
+    const root = event.currentTarget;
+    const canvas = button.closest('#mma-map-canvas') || (action?.startsWith('toggle-') ? root.querySelector('#mma-map-canvas') : null);
+    switch (action) {
+        case 'close': return closeMap('close-button');
+        case 'refresh-all': return generateMap(true);
+        case 'refresh-fresh':
+            if (await askMapConfirmation(mapUiFormat('fresh'))) return generateMap(true, { freshStart: true });
+            return;
+        case 'restore-previous-map': return restorePreviousMap();
+        case 'clear-route': return clearTrackedRoute();
+        case 'recommend':
+            syncQuestViewButton(false);
+            renderRecommendationPanel();
+            return revealMapDetail();
+        case 'notebook':
+            syncQuestViewButton(false);
+            renderNotebookPanel();
+            return revealMapDetail();
+        case 'memory':
+            syncQuestViewButton(false);
+            renderMemoryPanel();
+            return revealMapDetail();
+        case 'discover': return requestDiscoveryGeneration();
+        case 'toggle-people':
+            showMapPeople = !showMapPeople;
+            canvas.classList.toggle('mma-hide-people', !showMapPeople);
+            button.setAttribute('aria-pressed', String(showMapPeople));
+            syncMapMarkerListButton(canvas);
+            return;
+        case 'toggle-discoveries':
+            showMapDiscoveries = !showMapDiscoveries;
+            canvas.classList.toggle('mma-hide-discoveries', !showMapDiscoveries);
+            button.setAttribute('aria-pressed', String(showMapDiscoveries));
+            syncMapMarkerListButton(canvas);
+            return;
+        case 'map-marker-list':
+            return renderMapMarkerList(button.dataset.markerKind, button.dataset.locationId, Number(button.dataset.page) || 0);
+        case 'map-marker-discovery':
+            renderDiscoveryPanel(button.dataset.discoveryId);
+            return revealMapDetail();
+        case 'current-location': {
+            const memory = ensureMemory();
+            const current = memory.map?.currentLocationId;
+            if (current) selectLocation(current, memory);
+            return;
+        }
+        case 'all-quests': {
+            const memory = ensureMemory();
+            if (button.getAttribute('aria-pressed') === 'true') return renderLocationPanel(memory.selectedLocationId, memory);
+            renderAllQuests(memory);
+            return revealMapDetail();
+        }
+        case 'quest-location':
+            selectLocation(button.dataset.locationId);
+            root.querySelector('#mma-side-panel .mma-place-header')?.scrollIntoView({ block: 'nearest' });
+            return;
+        case 'inspect-person': return handleFootstepClick(button.dataset.footstepId);
+        case 'quest-back': return renderLocationPanel(ensureMemory().selectedLocationId);
+    }
+
+    if (canvas?.contains(button)) {
+        if (button.matches('.mma-node')) return selectLocation(button.dataset.id);
+        if (button.matches('.mma-footstep')) return handleFootstepClick(button.dataset.footstepId);
+        if (button.matches('.mma-discovery-marker')) {
+            renderDiscoveryPanel(button.dataset.discoveryId);
+            return revealMapDetail();
+        }
+    }
+
+    const directQuest = button.closest('[data-mma-direct-quests]');
+    if (directQuest && button.dataset.eventAction) {
+        return handleManageAction(button.dataset.type, button.dataset.id, button.dataset.eventAction, directQuest);
+    }
+}
+
+function revealMapDetail() {
+    const header = document.querySelector('#mma-side-panel .mma-place-header');
+    const dialog = header?.closest('#mma-window');
+    if (!dialog) return;
+    const heading = header.getBoundingClientRect();
+    const frame = dialog.getBoundingClientRect();
+    const viewportBottom = window.visualViewport?.height ?? window.innerHeight;
+    if (heading.top < frame.top || heading.bottom > Math.min(frame.bottom, viewportBottom)) {
+        header.scrollIntoView({ block: 'start' });
+    }
+}
+
+function syncMapHeader(memory) {
+    if (!memory.map) return;
+    const content = document.getElementById('mma-content');
+    if (!content) return;
+    const map = memory.map;
+    for (const [selector, value] of [
+        ['.mma-region-name', map.regionName],
+        ['.mma-map-caption', map.regionName],
+        ['.mma-region-time', map.timeHint],
+        ['.mma-world-summary', map.worldSummary],
+    ]) {
+        const label = content.querySelector(selector);
+        const text = String(value || '');
+        if (label && label.textContent !== text) {
+            label.textContent = text;
+            if (selector === '.mma-map-caption') {
+                const canvas = label.closest('#mma-map-canvas');
+                if (canvas) queueMapMarkerLayout(canvas, true);
+            }
+        }
+    }
+    const lastChecked = content.querySelector('.mma-last-checked');
+    if (!lastChecked) return;
+    const timestamp = String(memory.generatedAt || '');
+    if (lastChecked.title !== timestamp) {
+        lastChecked.title = timestamp;
+        lastChecked.textContent = timestamp ? mapUiFormat('lastChecked', formatCompactMapTime(timestamp)) : '';
+        lastChecked.hidden = !timestamp;
+    }
+}
+
+function syncMapDisplayCounts(memory) {
+    const filters = document.querySelector('#mma-window .mma-map-filters');
+    if (!filters) return;
+    const counts = {
+        'toggle-people': (memory.map?.footsteps || []).filter(isRenderableMapFootstep).length,
+        'toggle-discoveries': (memory.discoveries || []).length,
+        'all-quests': (memory.map?.events || []).length,
+    };
+    for (const [action, count] of Object.entries(counts)) {
+        const label = filters.querySelector(`[data-action="${action}"] [data-count]`);
+        if (label && label.textContent !== String(count)) label.textContent = String(count);
+    }
+    const current = memory.map?.currentLocationId;
+    const hasCurrent = Boolean(memory.map?.locations.some(location => location.id === current));
+    for (const button of document.querySelectorAll('#mma-window [data-action="current-location"]')) {
+        if (button.disabled === hasCurrent) button.disabled = !hasCurrent;
+    }
+}
+
+function syncQuestViewButton(active) {
+    const button = document.querySelector('#mma-window [data-action="all-quests"]');
+    if (button && button.getAttribute('aria-pressed') !== String(active)) button.setAttribute('aria-pressed', String(active));
+}
+
 const mapCanvasLayoutKeys = new WeakMap();
-const pendingMapCanvasBaseMeasurements = new WeakSet();
+const mapMarkerPositions = new WeakMap();
+const mapMarkerSizes = new WeakMap();
+const mapMarkerListKinds = new WeakMap();
+const pendingMapMarkerLayouts = new WeakMap();
+const mapIndividualMarkerLimit = 24;
+const mapMarkerPageSize = 16;
+
+function syncMapMarkerListButton(canvas) {
+    const button = canvas.closest('.mma-map-column')?.querySelector('.mma-map-filters > [data-action="map-marker-list"]');
+    if (!button) return;
+    const kinds = mapMarkerListKinds.get(canvas);
+    button.hidden = !(showMapPeople && kinds?.has('people') || showMapDiscoveries && kinds?.has('discoveries'));
+}
+
+function queueMapMarkerLayout(canvas, force = false) {
+    if (!canvas.isConnected) return;
+    const pending = pendingMapMarkerLayouts.get(canvas);
+    if (pending) {
+        pending.force ||= force;
+        return;
+    }
+    const job = { force };
+    pendingMapMarkerLayouts.set(canvas, job);
+    requestAnimationFrame(() => {
+        pendingMapMarkerLayouts.delete(canvas);
+        if (!canvas.isConnected || !isMapOverlayVisible() || mapResizeState) return;
+        const needsPosition = canvas.hasAttribute('data-mma-markers-pending');
+        canvas.removeAttribute('data-mma-markers-pending');
+        layoutMapMarkerElements(canvas, job.force || needsPosition);
+    });
+}
+
+function layoutMapMarkerElements(canvas, force) {
+    // One read batch per content or viewport change, never on pointermove.
+    const rect = canvas.getBoundingClientRect();
+    const { width, height } = rect;
+    if (!width || !height) return;
+    if (canvas.dataset.mmaUserResized !== 'true') canvas.dataset.mmaResizeBaseHeight = String(Math.round(height));
+    const previousSize = mapMarkerSizes.get(canvas);
+    if (!force && previousSize?.width === width && previousSize.height === height) return;
+    mapMarkerSizes.set(canvas, { width, height });
+
+    canvas.classList.add('mma-map-measure-markers');
+    const measureMarker = node => {
+        const box = node.getBoundingClientRect();
+        return { node, halfWidth: box.width / 2 + 4, halfHeight: box.height / 2 + 4 };
+    };
+    const places = [...canvas.querySelectorAll('.mma-node')].map(measureMarker);
+    const markers = [...canvas.querySelectorAll('.mma-footstep, .mma-discovery-marker, .mma-marker-group')].map(measureMarker);
+    const controls = [...canvas.querySelectorAll('.mma-map-caption, .mma-map-discovery-trigger, .mma-map-home, #mma-map-resize-handle, .mma-map-legend, .mma-tracked-route-legend')]
+        .map(node => node.getBoundingClientRect())
+        .filter(box => box.width && box.height)
+        .map(box => ({
+            x: box.left - rect.left + box.width / 2,
+            y: box.top - rect.top + box.height / 2,
+            halfWidth: box.width / 2 + 4,
+            halfHeight: box.height / 2 + 4,
+        }));
+    canvas.classList.remove('mma-map-measure-markers');
+
+    const bounds = { left: 4, right: width - 4, top: 4, bottom: height - 4 };
+    const preferred = getNodePositions(places.length);
+    const candidates = getMapMarkerCandidates(width, height);
+    const occupied = [...controls];
+    const positions = [];
+    for (const [i, place] of places.entries()) {
+        const anchor = preferred[i] || { x: 50, y: 50 };
+        const target = getFootstepPosition({ x: anchor.x * width / 100, y: anchor.y * height / 100 }, place, occupied, candidates, bounds);
+        if (!target) break;
+        positions.push(target);
+        occupied.push({ ...target, halfWidth: place.halfWidth, halfHeight: place.halfHeight });
+    }
+    if (positions.length !== places.length) {
+        // Dense boards reserve height for all rows. If the organic arrangement
+        // cannot fit, use the reserved space between the tool and legend bands.
+        const columns = Math.min(places.length, places.length >= 5 ? 3 : 2);
+        const rows = Math.ceil(places.length / columns);
+        const top = Math.max(34, ...controls.filter(b => b.y < height / 2).map(b => b.y + b.halfHeight));
+        const bottom = Math.min(height - 35, ...controls.filter(b => b.y >= height / 2).map(b => b.y - b.halfHeight));
+        const rowHeight = Math.max(1, bottom - top) / rows;
+        occupied.length = controls.length;
+        places.forEach((place, i) => {
+            const target = { x: (i % columns + .5) * width / columns, y: top + (Math.floor(i / columns) + .5) * rowHeight };
+            positions[i] = target;
+            occupied.push({ ...target, halfWidth: place.halfWidth, halfHeight: place.halfHeight });
+        });
+    }
+    const anchors = new Map();
+    const toPercent = ({ x, y }) => ({ x: x / width * 100, y: y / height * 100 });
+    const setPosition = (node, target) => {
+        const { x, y } = toPercent(target);
+        node.style.left = `${x}%`;
+        node.style.top = `${y}%`;
+    };
+    places.forEach(({ node }, i) => {
+        anchors.set(node.dataset.id, positions[i]);
+        setPosition(node, positions[i]);
+    });
+    mapMarkerPositions.set(canvas, positions.map(toPercent));
+
+    const listKinds = new Set();
+    const compactHalfWidth = 24;
+    const deferredFootsteps = [];
+    const placeMarker = (node, target, halfWidth, halfHeight, compact = false) => {
+        node.classList.toggle('mma-marker-compact', compact);
+        if (node.classList.contains('mma-marker-group') || !target) listKinds.add(node.dataset.markerKind);
+        node.classList.toggle('mma-marker-unplaced', !target);
+        if (!target) {
+            node.tabIndex = -1;
+            return;
+        }
+        node.removeAttribute('tabindex');
+        occupied.push({ ...target, halfWidth, halfHeight });
+        setPosition(node, target);
+    };
+    for (const marker of markers) {
+        const { node, halfWidth, halfHeight } = marker;
+        const anchor = anchors.get(node.dataset.locationId);
+        if (!anchor) continue;
+        const discovery = node.classList.contains('mma-discovery-marker');
+        const target = getFootstepPosition(anchor, marker, occupied, candidates, bounds, discovery);
+        // Give discoveries a chance to fit before optional compact people fill the gaps.
+        if (!target && node.classList.contains('mma-footstep') && compactHalfWidth < halfWidth) {
+            deferredFootsteps.push({ node, anchor, halfHeight: Math.max(24, halfHeight - 2) });
+            continue;
+        }
+        placeMarker(node, target, halfWidth, halfHeight);
+    }
+    if (deferredFootsteps.length) {
+        const planCompactFootsteps = entries => {
+            const used = [...occupied];
+            return entries.map(entry => {
+                const size = { halfWidth: compactHalfWidth, halfHeight: entry.halfHeight };
+                const target = getFootstepPosition(entry.anchor, size, used, candidates, bounds, true);
+                if (target) used.push({ ...target, ...size });
+                return { entry, target };
+            });
+        };
+        let compactLayout = planCompactFootsteps(deferredFootsteps);
+        const missed = compactLayout.filter(item => !item.target);
+        if (missed.length && missed.length < compactLayout.length) {
+            // Earlier placements can consume the only suitable space for a later footprint.
+            const reordered = [...missed, ...compactLayout.filter(item => item.target)].map(item => item.entry);
+            const retry = planCompactFootsteps(reordered);
+            if (retry.filter(item => !item.target).length < missed.length) compactLayout = retry;
+        }
+        for (const { entry, target } of compactLayout) {
+            placeMarker(entry.node, target, compactHalfWidth, entry.halfHeight, Boolean(target));
+        }
+    }
+    mapMarkerListKinds.set(canvas, listKinds);
+    syncMapMarkerListButton(canvas);
+    const memory = visibleTrackedRouteKey ? getExistingMemory() : null;
+    if (memory?.map) drawTrackedRoute(canvas, memory.map, mapMarkerPositions.get(canvas), memory);
+}
 
 function getMapCanvasLayoutKey(memory) {
     const map = memory.map;
@@ -7386,7 +7561,11 @@ function getMapQuestCounts(map) {
 }
 
 function getMapLocationMarkerLabel(location, current, count) {
-    return [location.name, current ? '현재 위치' : '', count ? `퀘스트 ${count}개` : ''].filter(Boolean).join(' — ');
+    return [
+        location.name,
+        current ? localizeMapUiText('현재 위치') : '',
+        count ? `${localizeMapUiText('퀘스트')} ${mapUiFormat('count', count)}` : '',
+    ].filter(Boolean).join(' — ');
 }
 
 function refreshMapCanvasMarkers(memory) {
@@ -7401,13 +7580,17 @@ function refreshMapCanvasMarkers(memory) {
     const map = memory.map;
     const locations = new Map(map.locations.map(location => [String(location.id), location]));
     const counts = getMapQuestCounts(map);
+    let geometryChanged = false;
     for (const node of canvas.querySelectorAll('.mma-node')) {
         const location = locations.get(node.dataset.id);
         if (!location) continue;
         const count = counts.get(location.id) || 0;
         const current = location.id === map.currentLocationId;
         const selected = location.id === memory.selectedLocationId;
-        if (node.classList.contains('current-location') !== current) node.classList.toggle('current-location', current);
+        if (node.classList.contains('current-location') !== current) {
+            node.classList.toggle('current-location', current);
+            geometryChanged = true;
+        }
         if (node.classList.contains('selected') !== selected) node.classList.toggle('selected', selected);
         if (current && node.getAttribute('aria-current') !== 'location') node.setAttribute('aria-current', 'location');
         else if (!current && node.hasAttribute('aria-current')) node.removeAttribute('aria-current');
@@ -7417,7 +7600,10 @@ function refreshMapCanvasMarkers(memory) {
         const icon = node.querySelector('b');
         const name = node.querySelector('.mma-node-label');
         if (icon && icon.textContent !== (location.icon || '📍')) icon.textContent = location.icon || '📍';
-        if (name && name.textContent !== location.name) name.textContent = location.name;
+        if (name && name.textContent !== location.name) {
+            name.textContent = location.name;
+            geometryChanged = true;
+        }
         const badge = node.querySelector('.mma-event-badge');
         if (!count) badge?.remove();
         else if (!badge) node.insertAdjacentHTML('beforeend', eventBadgeForLocation(location.id, map, count));
@@ -7430,8 +7616,12 @@ function refreshMapCanvasMarkers(memory) {
         const label = fp.visibleName ? fp.label : '???';
         const title = `${label} — ${fp.status || ''}`;
         if (node.title !== title) node.title = title;
+        if (node.getAttribute('aria-label') !== title) node.setAttribute('aria-label', title);
         const name = node.querySelector('em');
-        if (name && name.textContent !== label) name.textContent = label;
+        if (name && name.textContent !== label) {
+            name.textContent = label;
+            geometryChanged = true;
+        }
     }
     const discoveries = new Map((memory.discoveries || []).map(item => [String(item.id), item]));
     for (const node of canvas.querySelectorAll('.mma-discovery-marker')) {
@@ -7444,87 +7634,55 @@ function refreshMapCanvasMarkers(memory) {
         const icon = node.querySelector('span');
         if (icon && icon.textContent !== emoji) icon.textContent = emoji;
     }
-    // Bonbon group labels also contain the location name.
-    for (const group of canvas.querySelectorAll('.mma-bonbon-stop-people')) {
-        const location = locations.get(group.closest('.mma-bonbon-route-stop')?.dataset.locationId);
-        const label = mapUiFormat('locationPeople', location?.name || localizeMapUiText('장소'));
-        if (group.getAttribute('aria-label') !== label) group.setAttribute('aria-label', label);
-    }
+    syncMapDisplayCounts(memory);
     if (visibleTrackedRouteKey) refreshTrackedRoute(memory);
+    if (geometryChanged) queueMapMarkerLayout(canvas, true);
 }
 
 function renderCanvas(memoryArg = null) {
     if (!isMapOverlayVisible()) return;
     const canvas = document.getElementById('mma-map-canvas');
     if (!canvas) return;
-    // renderMapView already owns the current hydrated memory. Re-running
-    // ensureMemory for every nested canvas render repeats normalization work.
     const memory = memoryArg || ensureMemory();
     const map = memory.map;
     const locations = map?.locations || [];
-    const locationIndices = new Map();
-    locations.forEach((location, index) => {
-        if (!locationIndices.has(location.id)) locationIndices.set(location.id, index);
-    });
+    const locationNames = new Map(locations.map(loc => [String(loc.id), loc.name]));
     const questCounts = getMapQuestCounts(map);
-    const bonbon = isBonbonTheme();
-    const bonbonTrackMarkup = bonbon ? `
-        <div class="mma-bonbon-board-track" aria-hidden="true">
-            <span class="mma-bonbon-board-fold mma-bonbon-board-fold-left"></span>
-            <span class="mma-bonbon-board-fold mma-bonbon-board-fold-right"></span>
-            <svg class="mma-bonbon-journey-route" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
-                <path class="mma-bonbon-route-edge" pathLength="100" d="M 14 20 C 32 10, 62 10, 79 22 C 91 31, 85 42, 66 46 C 50 50, 26 48, 19 58 C 10 70, 27 78, 45 81 C 62 84, 75 80, 86 88"></path>
-                <path class="mma-bonbon-route-paper" pathLength="100" d="M 14 20 C 32 10, 62 10, 79 22 C 91 31, 85 42, 66 46 C 50 50, 26 48, 19 58 C 10 70, 27 78, 45 81 C 62 84, 75 80, 86 88"></path>
-                <path class="mma-bonbon-route-accent mma-bonbon-route-accent-fig" pathLength="100" d="M 14 20 C 32 10, 62 10, 79 22 C 91 31, 85 42, 66 46 C 50 50, 26 48, 19 58 C 10 70, 27 78, 45 81 C 62 84, 75 80, 86 88"></path>
-                <path class="mma-bonbon-route-accent mma-bonbon-route-accent-pistachio" pathLength="100" d="M 14 20 C 32 10, 62 10, 79 22 C 91 31, 85 42, 66 46 C 50 50, 26 48, 19 58 C 10 70, 27 78, 45 81 C 62 84, 75 80, 86 88"></path>
-            </svg>
-            <span class="mma-bonbon-board-mark"><b>BONBON</b><small>BOARD</small></span>
-        </div>` : '';
-    let handle = canvas.querySelector('#mma-map-resize-handle');
-    if (!handle) {
+    if (!canvas.querySelector('#mma-map-resize-handle')) {
         canvas.insertAdjacentHTML('beforeend', '<button id="mma-map-resize-handle" type="button" aria-label="지도판 세로 크기 조절" title="위아래로 드래그해 지도판 크기를 조절합니다."></button>');
-        handle = canvas.querySelector('#mma-map-resize-handle');
     }
-    for (const child of [...canvas.children]) if (child !== handle) child.remove();
+    canvas.querySelectorAll('.mma-node, .mma-footstep, .mma-discovery-marker, .mma-marker-group, .mma-map-discovery-trigger, .mma-tracked-route-layer, .mma-tracked-route-legend').forEach(node => node.remove());
     trackedRouteRenderKeys.delete(canvas);
-    if (bonbonTrackMarkup) handle.insertAdjacentHTML('beforebegin', bonbonTrackMarkup);
     wireMapResizeHandle(canvas);
-    if (!Number(canvas.dataset.mmaResizeBaseHeight) && !pendingMapCanvasBaseMeasurements.has(canvas)) {
-        pendingMapCanvasBaseMeasurements.add(canvas);
-        requestAnimationFrame(() => {
-            pendingMapCanvasBaseMeasurements.delete(canvas);
-            if (isMapOverlayVisible() && canvas.isConnected && !Number(canvas.dataset.mmaResizeBaseHeight)) rememberMapCanvasBaseHeight(canvas);
-        });
-    }
+    const footsteps = (map?.footsteps || []).filter(isRenderableMapFootstep);
+    const discoveries = memory.discoveries || [];
+    const columns = locations.length >= 5 ? 3 : 2;
+    canvas.style.setProperty('--mma-marker-columns', columns);
+    canvas.style.setProperty('--mma-marker-rows', Math.max(1, Math.ceil(locations.length / columns)));
+    canvas.toggleAttribute('data-mma-dense-markers', locations.length >= 9 && footsteps.length + discoveries.length >= 8);
+    canvas.dataset.mmaMarkersPending = '';
+    const fragment = document.createDocumentFragment();
 
     const discoveryUi = getDiscoveryUiConfig();
     const discoverButton = document.createElement('button');
     discoverButton.type = 'button';
-    discoverButton.className = `mma-map-discovery-trigger${isBonbonTheme() ? ' mma-board-key-card-trigger' : ''}`;
+    discoverButton.className = 'mma-map-discovery-trigger';
     discoverButton.dataset.action = 'discover';
     discoverButton.title = discoveryUi.name;
     discoverButton.setAttribute('aria-label', discoveryUi.name);
     discoverButton.disabled = Boolean(activeMapGeneration);
-    discoverButton.innerHTML = mapControlIcon({ marauder: 'wand-magic-sparkles', modern: 'satellite-dish', bonbon: 'key' }[getThemeConfig().key], '⌕');
-    discoverButton.addEventListener('click', event => {
-        event.stopPropagation();
-        requestDiscoveryGeneration();
-    });
+    discoverButton.innerHTML = mapControlIcon({ marauder: 'wand-magic-sparkles', modern: 'satellite-dish', around: 'magnifying-glass' }[getThemeConfig().key], '⌕');
     canvas.appendChild(discoverButton);
 
-    const positions = bonbon
-        ? getBonbonJourneyPositions(locations.length)
-        : getNodePositions(locations.length);
-    const bonbonRouteStops = new Map();
+    const positions = getNodePositions(locations.length);
     drawTrackedRoute(canvas, map, positions, memory);
     locations.forEach((loc, index) => {
         const pos = positions[index] || { x: 50, y: 50 };
         const node = document.createElement('button');
         const selectedClass = loc.id === memory.selectedLocationId ? 'selected' : '';
         const currentClass = loc.id === map.currentLocationId ? 'current-location' : '';
-        const bonbonClass = bonbon ? 'mma-bonbon-location-card' : '';
         node.type = 'button';
-        node.className = `mma-node ${bonbonClass} ${selectedClass} ${currentClass}`.trim();
+        node.className = `mma-node ${selectedClass} ${currentClass}`.trim();
         node.dataset.id = loc.id;
         const locationQuestCount = questCounts.get(loc.id) || 0;
         const locationLabel = getMapLocationMarkerLabel(loc, Boolean(currentClass), locationQuestCount);
@@ -7533,126 +7691,107 @@ function renderCanvas(memoryArg = null) {
         if (currentClass) {
             node.setAttribute('aria-current', 'location');
         }
-        node.innerHTML = `<b aria-hidden="true">${escapeHtml(loc.icon || '📍')}</b><span class="mma-node-label">${escapeHtml(loc.name)}</span>${eventBadgeForLocation(loc.id, map, locationQuestCount)}`;
-        node.addEventListener('click', () => selectLocation(loc.id));
-        if (bonbon) {
-            const stop = document.createElement('div');
-            const peopleAbove = pos.y >= 72 || (pos.y >= 35 && pos.y < 60 && index % 2 === 0);
-            const edgeClass = pos.x <= 20 ? ' edge-left' : (pos.x >= 78 ? ' edge-right' : '');
-            stop.className = `mma-bonbon-route-stop${peopleAbove ? ' people-up' : ''}${edgeClass}`;
-            stop.style.left = `${pos.x}%`;
-            stop.style.top = `${pos.y}%`;
-            stop.dataset.locationId = loc.id;
-            stop.appendChild(node);
-            canvas.appendChild(stop);
-            bonbonRouteStops.set(loc.id, stop);
-        } else {
-            node.style.left = `${pos.x}%`;
-            node.style.top = `${pos.y}%`;
-            canvas.appendChild(node);
-        }
+        node.innerHTML = `<b aria-hidden="true">${escapeHtml(loc.icon || '📍')}</b><span class="mma-node-label">${escapeHtml(loc.name)}</span><small class="mma-current-label" aria-hidden="true">현재 위치</small>${eventBadgeForLocation(loc.id, map, locationQuestCount)}`;
+        node.style.left = `${pos.x}%`;
+        node.style.top = `${pos.y}%`;
+        fragment.appendChild(node);
     });
 
-    const occupiedPoints = locations.map((loc, index) => {
-        const pos = positions[index] || { x: 50, y: 50 };
-        return { x: pos.x, y: pos.y, r: 13 };
-    });
-    occupiedPoints.push({ x: 95, y: 7, r: 10.5 });
-    occupiedPoints.push({ x: 96, y: 94, r: 9 });
-    const footstepCountByLocation = {};
-
-    (map?.footsteps || []).filter(isRenderableMapFootstep).forEach((fp, index) => {
-        const locIndex = locationIndices.get(fp.locationId);
-        if (locIndex === undefined) return;
-        const pos = positions[locIndex] || { x: 50, y: 50 };
-        const localIndex = footstepCountByLocation[fp.locationId] || 0;
-        footstepCountByLocation[fp.locationId] = localIndex + 1;
-        const footPos = bonbon ? null : getFootstepPosition(pos, localIndex, index, occupiedPoints);
-        if (footPos) occupiedPoints.push({ x: footPos.x, y: footPos.y, r: 8 });
-        const foot = document.createElement('button');
-        foot.type = 'button';
-        foot.className = `mma-footstep ${isModernTheme() ? 'mma-modern-tracker' : (bonbon ? `mma-bonbon-piece mma-bonbon-piece-${index % 4}` : '')}`.trim();
-        if (footPos) {
-            foot.style.left = `${footPos.x}%`;
-            foot.style.top = `${footPos.y}%`;
-        }
-        foot.title = `${fp.visibleName ? fp.label : '???'} — ${fp.status || ''}`;
-        foot.dataset.footstepId = fp.id;
-        foot.dataset.locationId = fp.locationId;
-        foot.innerHTML = isModernTheme()
-            ? `<span class="mma-tracker-dot" aria-hidden="true"></span><em>${escapeHtml(fp.visibleName ? fp.label : '???')}</em>`
-            : bonbon
-                ? `<em>${escapeHtml(fp.visibleName ? fp.label : '???')}</em>`
-                : `<span>👣</span><em>${escapeHtml(fp.visibleName ? fp.label : '???')}</em>`;
-        foot.addEventListener('click', (event) => {
-            event.stopPropagation();
-            handleFootstepClick(fp.id);
-        });
-        if (bonbon) {
-            const stop = bonbonRouteStops.get(fp.locationId);
-            if (!stop) return;
-            let people = stop.querySelector('.mma-bonbon-stop-people');
-            if (!people) {
-                people = document.createElement('div');
-                people.className = 'mma-bonbon-stop-people';
-                people.setAttribute('aria-label', mapUiFormat('locationPeople', locations[locIndex]?.name || localizeMapUiText('장소')));
-                people.style.setProperty('--mma-bonbon-sway-delay', `${-((locIndex % 5) * 0.37)}s`);
-                const peopleInner = document.createElement('div');
-                peopleInner.className = 'mma-bonbon-stop-people-inner';
-                peopleInner.innerHTML = '<span class="mma-bonbon-group-pawn" aria-hidden="true">♟</span><div class="mma-bonbon-stop-people-list"></div>';
-                people.appendChild(peopleInner);
-                stop.appendChild(people);
+    const grouped = footsteps.length + discoveries.length > mapIndividualMarkerLimit;
+    const records = [['people', footsteps], ['discoveries', discoveries]];
+    for (const [kind, list] of records) {
+        if (grouped) {
+            const counts = new Map();
+            for (const item of list) {
+                const locationId = String(item.locationId);
+                if (locationNames.has(locationId)) counts.set(locationId, (counts.get(locationId) || 0) + 1);
             }
-            people.querySelector('.mma-bonbon-stop-people-list')?.appendChild(foot);
-        } else {
-            canvas.appendChild(foot);
+            for (const [locationId, count] of counts) {
+                const button = document.createElement('button');
+                const label = kind === 'people' ? '인물' : '발견';
+                button.type = 'button';
+                button.className = 'mma-marker-group';
+                button.dataset.action = 'map-marker-list';
+                button.dataset.markerKind = kind;
+                button.dataset.locationId = locationId;
+                const location = locationNames.get(locationId);
+                const markerLabel = `${location} — ${localizeMapUiText(label)} ${mapUiFormat('count', count)}`;
+                button.title = markerLabel;
+                button.setAttribute('aria-label', markerLabel);
+                button.setAttribute('data-mma-no-translate', '');
+                button.innerHTML = `${mapControlIcon(kind === 'people' ? 'users' : 'magnifying-glass', kind === 'people' ? '•' : '✦')} <span>${count}</span>`;
+                fragment.appendChild(button);
+            }
+            continue;
         }
-    });
-
-    if (bonbon) {
-        bonbonRouteStops.forEach((stop, locationId) => {
-            if (!stop.querySelector('.mma-bonbon-stop-people')) return;
-            const locIndex = locationIndices.get(locationId);
-            const anchor = positions[locIndex] || { x: 50, y: 50 };
-            const yOffset = stop.classList.contains('people-up') ? -9 : 9;
-            occupiedPoints.push({ x: anchor.x, y: clampPositionValue(anchor.y + yOffset, 8, 92), r: 14 });
-        });
+        for (const item of list) {
+            if (!locationNames.has(String(item.locationId))) continue;
+            const marker = document.createElement('button');
+            marker.type = 'button';
+            marker.dataset.locationId = item.locationId;
+            marker.dataset.markerKind = kind;
+            if (kind === 'people') {
+                marker.className = 'mma-footstep';
+                const label = item.visibleName ? item.label : '???';
+                marker.title = `${label} — ${item.status || ''}`;
+                marker.setAttribute('aria-label', marker.title);
+                marker.dataset.footstepId = item.id;
+                marker.innerHTML = `<span class="mma-person-mark" aria-hidden="true"></span><em>${escapeHtml(label)}</em>`;
+            } else {
+                marker.className = 'mma-discovery-marker';
+                marker.dataset.discoveryId = item.id;
+                marker.title = item.title;
+                marker.setAttribute('aria-label', `${item.title} — ${item.locationName}`);
+                marker.innerHTML = `<span aria-hidden="true">${escapeHtml(String(item.emoji || '').trim() || getDiscoveryCategoryIcon(item.category))}</span>`;
+            }
+            fragment.appendChild(marker);
+        }
     }
-
-    const discoveryCountByLocation = {};
-    (memory.discoveries || []).forEach((item, index) => {
-        const locIndex = locationIndices.get(item.locationId);
-        if (locIndex === undefined) return;
-        const anchor = positions[locIndex] || { x: 50, y: 50 };
-        const localIndex = discoveryCountByLocation[item.locationId] || 0;
-        discoveryCountByLocation[item.locationId] = localIndex + 1;
-        const markerPos = bonbon
-            ? getBonbonJourneyDiscoveryPosition(anchor, localIndex, index + 19, occupiedPoints)
-            : getFootstepPosition(anchor, localIndex + 5, index + 19, occupiedPoints);
-        occupiedPoints.push({ x: markerPos.x, y: markerPos.y, r: bonbon ? 10 : 8 });
-        const marker = document.createElement('button');
-        marker.type = 'button';
-        marker.className = 'mma-discovery-marker';
-        marker.style.left = `${markerPos.x}%`;
-        marker.style.top = `${markerPos.y}%`;
-        marker.style.setProperty('--mma-discovery-delay', `${-((index % 7) * 0.43)}s`);
-        marker.dataset.discoveryId = item.id;
-        marker.title = item.title;
-        marker.setAttribute('aria-label', `${item.title} — ${item.locationName}`);
-        marker.innerHTML = `<span aria-hidden="true">${escapeHtml(String(item.emoji || '').trim() || getDiscoveryCategoryIcon(item.category))}</span>`;
-        marker.addEventListener('click', event => {
-            event.stopPropagation();
-            renderDiscoveryPanel(item.id);
-        });
-        canvas.appendChild(marker);
-    });
+    canvas.appendChild(fragment);
     mapCanvasLayoutKeys.set(canvas, getMapCanvasLayoutKey(memory));
+    syncMapDisplayCounts(memory);
+    queueMapMarkerLayout(canvas, true);
+}
+
+function renderMapMarkerList(kind = '', locationId = '', page = 0) {
+    const panel = document.getElementById('mma-side-panel');
+    if (!panel) return;
+    const memory = ensureMemory();
+    if (!memory.map) return;
+    const list = [];
+    const append = (items, type) => {
+        if (kind && kind !== type) return;
+        for (const item of items) if (!locationId || String(item.locationId) === locationId) list.push({ item, type });
+    };
+    if (showMapPeople) append((memory.map.footsteps || []).filter(isRenderableMapFootstep), 'people');
+    if (showMapDiscoveries) append(memory.discoveries || [], 'discoveries');
+    const lastPage = Math.max(0, Math.ceil(list.length / mapMarkerPageSize) - 1);
+    page = Math.max(0, Math.min(page, lastPage));
+    const location = memory.map.locations.find(loc => String(loc.id) === locationId);
+    const locationNames = new Map(memory.map.locations.map(loc => [String(loc.id), loc.name]));
+    const pager = (increment, label) => `<button type="button" data-action="map-marker-list" data-marker-kind="${escapeHtml(kind)}" data-location-id="${escapeHtml(locationId)}" data-page="${page + increment}" ${increment < 0 ? (page ? '' : 'disabled') : (page < lastPage ? '' : 'disabled')}>${label}</button>`;
+    panel.innerHTML = `
+        <section class="mma-marker-list">
+            <header class="mma-place-header">
+                <div><strong>표식 목록</strong>${location ? `<small data-mma-no-translate>${escapeHtml(location.name)}</small>` : ''}</div>
+                <button type="button" data-action="quest-back" title="위치 카드로 돌아가기" aria-label="위치 카드로 돌아가기">${mapControlIcon('reply', '↩')}</button>
+            </header>
+            ${list.length ? `<ul>${list.slice(page * mapMarkerPageSize, (page + 1) * mapMarkerPageSize).map(({ item, type }) => `
+                <li><button type="button" ${type === 'people' ? `data-action="inspect-person" data-footstep-id="${escapeHtml(item.id)}"` : `data-action="map-marker-discovery" data-discovery-id="${escapeHtml(item.id)}"`}>
+                    <span data-mma-no-translate>${escapeHtml(type === 'people' ? (item.visibleName ? item.label : '???') : `${item.emoji || ''} ${item.title}`.trim())}</span>
+                    <small data-mma-no-translate>${escapeHtml(locationNames.get(String(item.locationId)) || item.locationName || '')}</small>
+                </button></li>`).join('')}</ul>` : '<p class="mma-empty">표시할 표식이 없습니다.</p>'}
+            ${lastPage ? `<nav class="mma-marker-pages">${pager(-1, '이전')}<span>${page + 1} / ${lastPage + 1}</span>${pager(1, '다음')}</nav>` : ''}
+        </section>`;
+    syncQuestViewButton(false);
+    revealMapDetail();
 }
 
 function renderDiscoveryListPanel() {
     if (!isMapOverlayVisible()) return;
     const panel = document.getElementById('mma-side-panel');
     if (!panel) return;
+    syncQuestViewButton(false);
     const memory = ensureMemory();
     const ui = getDiscoveryUiConfig();
     const items = memory.discoveries || [];
@@ -7685,6 +7824,7 @@ function renderDiscoveryPanel(discoveryId) {
     if (!isMapOverlayVisible()) return;
     const panel = document.getElementById('mma-side-panel');
     if (!panel) return;
+    syncQuestViewButton(false);
     const memory = ensureMemory();
     const item = (memory.discoveries || []).find(entry => entry.id === discoveryId);
     if (!item) {
@@ -7742,8 +7882,12 @@ async function dismissDiscovery(discoveryId) {
     if (!isMapOverlayVisible() || getExistingMemory() !== memory) return;
     if (wasLast && canvas?.isConnected && mapCanvasLayoutKeys.get(canvas) === layoutBefore
         && getMapCanvasLayoutKey(memory) === layoutAfter) {
-        canvas.querySelector(`.mma-discovery-marker[data-discovery-id="${CSS.escape(String(discoveryId))}"]`)?.remove();
-        mapCanvasLayoutKeys.set(canvas, layoutAfter);
+        const marker = canvas.querySelector(`.mma-discovery-marker[data-discovery-id="${CSS.escape(String(discoveryId))}"]`);
+        if (marker) {
+            if (marker.classList.contains('mma-marker-unplaced')) queueMapMarkerLayout(canvas, true);
+            marker.remove();
+            mapCanvasLayoutKeys.set(canvas, layoutAfter);
+        }
     }
     // Earlier removals may change later collision positions.
     refreshMapCanvasMarkers(memory);
@@ -7770,105 +7914,74 @@ function getNodePositions(count) {
         11: [{ x: 50, y: 8 }, { x: 20, y: 20 }, { x: 80, y: 20 }, { x: 14, y: 42 }, { x: 86, y: 42 }, { x: 18, y: 68 }, { x: 82, y: 68 }, { x: 36, y: 86 }, { x: 64, y: 86 }, { x: 50, y: 50 }, { x: 50, y: 72 }],
         12: [{ x: 50, y: 8 }, { x: 20, y: 18 }, { x: 80, y: 18 }, { x: 13, y: 39 }, { x: 87, y: 39 }, { x: 15, y: 64 }, { x: 85, y: 64 }, { x: 32, y: 84 }, { x: 68, y: 84 }, { x: 50, y: 50 }, { x: 36, y: 58 }, { x: 64, y: 58 }],
     };
-    return presets[count] || presets[12];
+    // Leave space for the legend, controls and current-location label at the edges.
+    return (presets[count] || presets[12]).map(({ x, y }) => ({ x, y: y * .9 + 6 }));
 }
-
-function getBonbonJourneyPositions(count) {
-    const nodeCount = Math.max(0, Math.floor(Number(count) || 0));
-    if (!nodeCount) return [];
-    const journeyPoints = [
-        { x: 15, y: 20 },
-        { x: 31, y: 15 },
-        { x: 48, y: 14 },
-        { x: 66, y: 17 },
-        { x: 80, y: 25 },
-        { x: 78, y: 38 },
-        { x: 62, y: 46 },
-        { x: 42, y: 49 },
-        { x: 23, y: 57 },
-        { x: 19, y: 69 },
-        { x: 36, y: 79 },
-        { x: 58, y: 82 },
-        { x: 82, y: 87 },
-    ];
-    if (nodeCount === 1) return [{ x: 50, y: 48 }];
-    return Array.from({ length: nodeCount }, (_, index) => {
-        const pointIndex = Math.round((index * (journeyPoints.length - 1)) / (nodeCount - 1));
-        return { ...journeyPoints[pointIndex] };
-    });
-}
-
-function getBonbonJourneyDiscoveryPosition(anchor, localIndex, globalIndex, occupiedPoints) {
-    const offsets = [
-        { x: -10, y: -12 },
-        { x: 11, y: -10 },
-        { x: 12, y: 9 },
-        { x: -11, y: 10 },
-        { x: 0, y: -16 },
-        { x: 15, y: 1 },
-        { x: 0, y: 15 },
-        { x: -15, y: 0 },
-    ];
-    for (let attempt = 0; attempt < 32; attempt++) {
-        const placementIndex = Math.max(0, localIndex) + attempt + Math.abs(globalIndex % 3);
-        const offset = offsets[placementIndex % offsets.length];
-        const lane = Math.floor(placementIndex / offsets.length);
-        const multiplier = 1 + (lane * .34);
-        const x = clampPositionValue(anchor.x + (offset.x * multiplier), 6, 94);
-        const y = clampPositionValue(anchor.y + (offset.y * multiplier), 8, 92);
-        if (!hasFootstepCollision(x, y, occupiedPoints, 9)) return { x, y };
-    }
-    return getFootstepPosition(anchor, localIndex + 5, globalIndex, occupiedPoints);
-}
-
 
 function clampPositionValue(value, min, max) {
     return Math.max(min, Math.min(max, value));
 }
 
-function hasFootstepCollision(x, y, occupiedPoints, minDistance = 10.5) {
+function hasFootstepCollision(x, y, occupiedPoints, minDistance = 10.5, halfWidth = 0, halfHeight = 0) {
     return occupiedPoints.some(point => {
-        const required = Math.max(minDistance, point.r || 0);
         const dx = x - point.x;
         const dy = y - point.y;
-        return Math.sqrt((dx * dx) + (dy * dy)) < required;
+        if (Math.abs(dx) < halfWidth + (point.halfWidth || 0)
+            && Math.abs(dy) < halfHeight + (point.halfHeight || 0)) return true;
+        const required = Math.max(minDistance, point.r || 0);
+        return dx * dx + dy * dy < required * required;
     });
 }
 
-function getFootstepPosition(anchor, localIndex, globalIndex, occupiedPoints) {
-    const angleSeeds = [225, 315, 150, 30, 265, 95, 195, 345, 120, 60, 285, 15];
-    const centerCandidates = [
-        { x: 50, y: 50 },
-        { x: 42, y: 55 },
-        { x: 58, y: 55 },
-        { x: 50, y: 64 },
-        { x: 36, y: 46 },
-        { x: 64, y: 46 },
-    ];
+function getFootstepPosition(anchor, size, occupiedPoints, candidates, bounds, checkEdges = false) {
+    const { halfWidth, halfHeight } = size;
+    const { left, right, top, bottom } = bounds;
+    if (left + halfWidth > right - halfWidth || top + halfHeight > bottom - halfHeight) return null;
+    const fits = (x, y) => x >= left + halfWidth && x <= right - halfWidth
+        && y >= top + halfHeight && y <= bottom - halfHeight
+        && !hasFootstepCollision(x, y, occupiedPoints, 0, halfWidth, halfHeight);
+    const x = clampPositionValue(anchor.x, left + halfWidth, right - halfWidth);
+    const y = clampPositionValue(anchor.y, top + halfHeight, bottom - halfHeight);
+    if (fits(x, y)) return { x, y };
 
-    for (let attempt = 0; attempt < 22; attempt++) {
-        const ring = Math.floor((localIndex + attempt) / angleSeeds.length);
-        const radius = 9 + (ring * 4) + ((globalIndex % 3) * 1.2);
-        const angle = (angleSeeds[(localIndex + attempt) % angleSeeds.length] + ((globalIndex * 11) % 29)) * (Math.PI / 180);
-        const x = clampPositionValue(anchor.x + (Math.cos(angle) * radius), 8, 92);
-        const y = clampPositionValue(anchor.y + (Math.sin(angle) * radius), 10, 90);
-        if (!hasFootstepCollision(x, y, occupiedPoints, 10.5)) return { x, y };
-    }
-
-    for (const candidate of centerCandidates) {
-        if (!hasFootstepCollision(candidate.x, candidate.y, occupiedPoints, 10.5)) return candidate;
-    }
-
-    for (let y = 13; y <= 88; y += 7.5) {
-        for (let x = 10; x <= 90; x += 7.5) {
-            if (!hasFootstepCollision(x, y, occupiedPoints, 9)) return { x, y };
+    let nearest = null;
+    let bestDistance = Infinity;
+    const tryPosition = (nextX, nextY) => {
+        const dx = nextX - x;
+        const dy = nextY - y;
+        const distance = dx * dx + dy * dy;
+        if (distance < bestDistance && fits(nextX, nextY)) {
+            bestDistance = distance;
+            nearest = { x: nextX, y: nextY };
         }
-    }
-
-    return {
-        x: clampPositionValue(anchor.x + (((globalIndex % 5) - 2) * 3), 8, 92),
-        y: clampPositionValue(anchor.y + 12 + (((globalIndex % 4) - 1.5) * 3), 10, 90),
     };
+    for (const candidate of candidates) tryPosition(candidate.x, candidate.y);
+    if (!nearest && checkEdges) {
+        // A gap can fit a marker even when none of the coarse grid points lie in it.
+        const xs = [x, left + halfWidth, right - halfWidth];
+        const ys = [y, top + halfHeight, bottom - halfHeight];
+        for (const point of occupiedPoints) {
+            const offsetX = halfWidth + (point.halfWidth || 0);
+            const offsetY = halfHeight + (point.halfHeight || 0);
+            for (const edge of [point.x - offsetX - 0.1, point.x + offsetX + 0.1]) {
+                if (edge >= xs[1] && edge <= xs[2]) xs.push(edge);
+            }
+            for (const edge of [point.y - offsetY - 0.1, point.y + offsetY + 0.1]) {
+                if (edge >= ys[1] && edge <= ys[2]) ys.push(edge);
+            }
+        }
+        for (const nextX of xs) for (const nextY of ys) tryPosition(nextX, nextY);
+    }
+    return nearest;
+}
+
+function getMapMarkerCandidates(width, height) {
+    const step = Math.max(8, Math.round(Math.min(width, height) / 36));
+    const candidates = [];
+    for (let y = step; y < height; y += step) {
+        for (let x = step; x < width; x += step) candidates.push({ x, y });
+    }
+    return candidates;
 }
 
 function selectLocation(locationId, memoryArg = null) {
@@ -7884,7 +7997,7 @@ function selectLocation(locationId, memoryArg = null) {
     memory.selectedLocationId = location.id;
     // Opening/redrawing an existing map is not a user state change. Avoid
     // re-saving a large JSONL on every map open or repeat selection click.
-    if (selectedLocationChanged) saveMemory();
+    if (selectedLocationChanged) saveMemory(memory);
     if (!isMapOverlayVisible()) return;
     if (selectedLocationChanged) {
         const canvas = document.getElementById('mma-map-canvas');
@@ -7989,17 +8102,48 @@ function renderQuestReward(event) {
     return `<p class="mma-event-detail mma-quest-reward"><b>🎁 예상 보상</b>: ${escapeHtml(getEventRewardText(event))}</p>`;
 }
 
-function renderLocationEventSummaryCard(event, location = null) {
+function getQuestApplicationStatus(event, memory) {
+    const sourceId = `event:${event.id}`;
+    return memory.managedItems.find(item => item.sourceId === sourceId)?.status || event.status || 'available';
+}
+
+function renderLocationEventSummaryCard(event, location, memory, showLocation = false) {
+    const status = getQuestApplicationStatus(event, memory);
     return `
-        <article class="mma-event-card ${escapeHtml(event.status || 'available')}">
-            <div class="mma-event-title"><b data-mma-no-translate>${escapeHtml(getEventDisplayTitle(event, location))}</b><span>${statusLabel(event.status)}</span></div>
+        <article class="mma-event-card ${escapeHtml(status)}">
+            <div class="mma-event-title"><b data-mma-no-translate>${escapeHtml(getEventDisplayTitle(event, location))}</b><span>${escapeHtml(statusLabel(status))}</span></div>
+            ${showLocation ? `<div class="mma-event-location"><button type="button" class="mma-quest-place" data-action="quest-location" data-location-id="${escapeHtml(event.locationId)}" title="장소 열기" ${location ? '' : 'disabled'}>${mapControlIcon('location-dot', '⌖')} <span data-mma-no-translate>${escapeHtml(getEventDisplayLocationName(event, location))}</span></button></div>` : ''}
             <p data-mma-no-translate>${escapeHtml(event.summary || '')}</p>
             ${event.details ? `<p class="mma-event-detail" data-mma-no-translate>${escapeHtml(event.details)}</p>` : ''}
             ${renderQuestReward(event)}
+            <div class="mma-event-actions">${renderActionButtons('event', event.id, status)}</div>
         </article>
     `;
 }
 
+function renderAllQuests(memory) {
+    if (!isMapOverlayVisible()) return;
+    const panel = document.getElementById('mma-side-panel');
+    if (!panel || !memory.map) return;
+    const locations = new Map(memory.map.locations.map(location => [location.id, location]));
+    const events = memory.map.events || [];
+    const markup = `
+        <section class="mma-quest-panel" data-mma-direct-quests="all">
+            <header class="mma-place-header">
+                <div><span class="mma-place-icon">${mapControlIcon('list-check', '☷')}</span><strong>전체 퀘스트</strong></div>
+                <button type="button" data-action="quest-back" aria-label="위치 카드로 돌아가기" title="위치 카드로 돌아가기">${mapControlIcon('reply', '↩')}</button>
+            </header>
+            ${events.length ? events.map(event => renderLocationEventSummaryCard(event, locations.get(event.locationId), memory, true)).join('') : '<p class="mma-empty">현재 지도에 퀘스트가 없습니다.</p>'}
+        </section>
+    `;
+    if (questPanelMarkup.get(panel.firstElementChild) !== markup) {
+        panel.innerHTML = markup;
+        questPanelMarkup.set(panel.firstElementChild, markup);
+    }
+    syncQuestViewButton(true);
+}
+
+const questPanelMarkup = new WeakMap();
 const locationPanelMarkup = new WeakMap();
 
 function renderLocationPanel(locationId, memoryArg = null) {
@@ -8012,26 +8156,39 @@ function renderLocationPanel(locationId, memoryArg = null) {
     const map = memory.map;
     const location = map?.locations.find(l => l.id === locationId);
     if (!location) return;
-    const relatedEvents = (map.events || []).filter(e => e.locationId === location.id && e.status !== 'ignored');
+    syncQuestViewButton(false);
+    const relatedEvents = (map.events || []).filter(e => e.locationId === location.id);
+    const peopleAtLocation = new Map();
+    for (const footstep of map.footsteps || []) {
+        if (footstep.locationId === location.id && footstep.visibleName && isRenderableMapFootstep(footstep)) {
+            peopleAtLocation.set(footstep.label, footstep);
+        }
+    }
+    const people = (location.present || []).map(name => {
+        const footstep = peopleAtLocation.get(name);
+        return footstep
+            ? `<li><button type="button" class="mma-place-person" data-action="inspect-person" data-footstep-id="${escapeHtml(footstep.id)}"><span data-mma-no-translate>${escapeHtml(name)}</span><span aria-hidden="true">›</span></button></li>`
+            : `<li data-mma-no-translate>${escapeHtml(name)}</li>`;
+    }).join('');
 
     const markup = `
-        <div class="mma-place-card" data-mma-location-id="${escapeHtml(location.id)}">
+        <div class="mma-place-card" data-mma-direct-quests="location" data-mma-location-id="${escapeHtml(location.id)}">
             <header class="mma-place-header">
-                <div><span class="mma-place-icon">${escapeHtml(location.icon || '📍')}</span><strong>${escapeHtml(location.name)}</strong></div>
+                <div><span class="mma-place-icon">${escapeHtml(location.icon || '📍')}</span><div><strong>${escapeHtml(location.name)}</strong><small class="mma-place-region" data-mma-no-translate>${escapeHtml(map.regionName)}</small></div></div>
                 <button aria-label="이 장소만 다시 새로고침" title="이 장소만 다시 새로고침" data-action="refresh-location">${mapControlIcon('arrows-rotate', '↻')}</button>
             </header>
             <section class="mma-info-block">
-                <h4>${escapeHtml(getThemeConfig().locationInfoIcon || '🎨')}</h4>
+                <h4>현재 상황</h4>
                 <p data-mma-no-translate>${escapeHtml(buildDisplaySituation(location, relatedEvents))}</p>
             </section>
             <section class="mma-info-block">
-                <h4>👥</h4>
-                <ul>${location.present.map(p => `<li data-mma-no-translate>${escapeHtml(p)}</li>`).join('') || '<li>인물이 뚜렷하게 보이지 않음</li>'}</ul>
+                <h4>주변 인물</h4>
+                <ul>${people || '<li>인물이 뚜렷하게 보이지 않음</li>'}</ul>
             </section>
             ${relatedEvents.length ? `
             <section class="mma-info-block">
                 <h4>✨ 퀘스트</h4>
-                <div class="mma-location-events">${relatedEvents.map(event => renderLocationEventSummaryCard(event, location)).join('')}</div>
+                <div class="mma-location-events">${relatedEvents.map(event => renderLocationEventSummaryCard(event, location, memory)).join('')}</div>
             </section>` : ''}
             <footer class="mma-place-actions">
                 <button data-action="actions">${mapControlIcon('book', '▤')} 반영</button>
@@ -8095,7 +8252,7 @@ function renderActionPanel(locationFilterId = null, globalView = false) {
             </header>
             <p class="mma-panel-note">장소와 퀘스트는 각각 따로 수집하거나 반영할 수 있습니다.</p>
             ${selectedLocation ? `<h4 class="mma-section-title">장소 정보를 선택하고 연결 퀘스트는 따로 결정할 수 있어요.</h4>${renderLocationManageCard(selectedLocation)}` : ''}
-            ${events.length ? `<h4 class="mma-section-title">퀘스트만 반영할까요?</h4>${events.map(event => renderEventCard(event)).join('')}` : ''}
+            ${events.length ? `<h4 class="mma-section-title">퀘스트만 반영할까요?</h4>${events.map(event => renderEventCard(event, memory)).join('')}` : ''}
             ${!selectedLocation && !events.length ? '<p class="mma-empty">반영할 위치나 사건이 없습니다.</p>' : ''}
         </div>
     `;
@@ -8119,17 +8276,18 @@ function renderLocationManageCard(location) {
     `;
 }
 
-function renderEventCard(event) {
-    const location = ensureMemory().map?.locations.find(l => l.id === event.locationId);
+function renderEventCard(event, memory) {
+    const location = memory.map?.locations.find(l => l.id === event.locationId);
+    const status = getQuestApplicationStatus(event, memory);
     return `
-        <article class="mma-event-card ${escapeHtml(event.status)}">
-            <div class="mma-event-title"><b>${escapeHtml(getEventDisplayTitle(event, location))}</b><span>${statusLabel(event.status)}</span></div>
+        <article class="mma-event-card ${escapeHtml(status)}">
+            <div class="mma-event-title"><b>${escapeHtml(getEventDisplayTitle(event, location))}</b><span>${escapeHtml(statusLabel(status))}</span></div>
             <div class="mma-event-location">📍 ${escapeHtml(getEventDisplayLocationName(event, location))}</div>
             <p>${escapeHtml(event.summary)}</p>
             ${event.details ? `<p class="mma-event-detail">${escapeHtml(event.details)}</p>` : ''}
             ${renderQuestReward(event)}
             <div class="mma-event-actions">
-                ${renderActionButtons('event', event.id)}
+                ${renderActionButtons('event', event.id, status)}
             </div>
         </article>
     `;
@@ -8144,20 +8302,19 @@ function renderManagedItemCard(item) {
             ${item.details ? `<p class="mma-event-detail">${escapeHtml(item.details)}</p>` : ''}
             ${item.type === 'event' ? renderQuestReward(item) : ''}
             <div class="mma-event-actions">
-                ${renderActionButtons('managed', item.id)}
+                ${renderActionButtons('managed', item.id, item.status)}
             </div>
         </article>
     `;
 }
 
-function renderActionButtons(type, id) {
-    const memory = ensureMemory();
+function renderActionButtons(type, id, status = null) {
     const safeType = escapeHtml(type);
     const safeId = escapeHtml(id);
-    const activeItem = type === 'managed' ? memory.managedItems.find(x => x.id === id) : null;
+    const activeStatus = status === 'observed' ? 'held' : status;
     const button = (action, icon, title) => {
-        const active = activeItem && activeItem.status === actionToStatus(action) ? ' active' : '';
-        return `<button class="mma-action-choice${active}" aria-label="${escapeHtml(title)}" title="${escapeHtml(title)}" data-type="${safeType}" data-id="${safeId}" data-event-action="${action}">${icon}</button>`;
+        const active = action !== 'remove' && activeStatus === actionToStatus(action) ? ' active' : '';
+        return `<button type="button" class="mma-action-choice${active}" aria-pressed="${Boolean(active)}" aria-label="${escapeHtml(title)}" title="${escapeHtml(title)}" data-type="${safeType}" data-id="${safeId}" data-event-action="${action}">${icon}</button>`;
     };
 
     if (type === 'managed') {
@@ -8175,6 +8332,8 @@ function renderActionButtons(type, id) {
         button('char', mapControlIcon('user', 'C'), '캐릭터가 먼저 눈치챔'),
         button('user', mapControlIcon('person', 'U'), '유저가 먼저 눈치챔'),
         button('hold', mapControlIcon('book', '▤'), '수첩에 수집'),
+        ...(type === 'event' && ['held', 'injected', 'char_notice', 'user_notice'].includes(activeStatus)
+            ? [button('remove', mapControlIcon('trash', '×'), '반영 설정만 해제')] : []),
     ].join('');
 }
 
@@ -8280,7 +8439,7 @@ function confirmManageAction(type, id, action) {
     return askMapConfirmation(localizedMessages[action] || mapUiFormat('manage', info.title), options);
 }
 
-async function handleManageAction(type, id, action) {
+async function handleManageAction(type, id, action, directQuestView = null) {
     const memory = ensureMemory();
     const map = memory.map;
     if (!map) return;
@@ -8349,6 +8508,7 @@ async function handleManageAction(type, id, action) {
         if (!item) return;
         if (action === 'remove') {
             removeManagedBySource(item.sourceId);
+            markMapEventStatus(item.sourceId, 'available');
         } else {
             if (type === 'recommendation' && action === 'hold') {
                 const rec = (memory.recommendations || []).find(x => x.id === id);
@@ -8367,6 +8527,22 @@ async function handleManageAction(type, id, action) {
     syncExtensionPrompt();
     if (!isMapOverlayVisible()) return;
     refreshMapCanvasMarkers(memory);
+    if (directQuestView) {
+        const panel = document.getElementById('mma-side-panel');
+        const activeView = panel?.firstElementChild;
+        const view = directQuestView.dataset.mmaDirectQuests;
+        const locationId = directQuestView.dataset.mmaLocationId;
+        if (activeView?.dataset.mmaDirectQuests !== view || activeView.dataset.mmaLocationId !== locationId) return;
+        const restoreFocus = activeView.contains(document.activeElement);
+        if (view === 'all') renderAllQuests(memory);
+        else renderLocationPanel(locationId, memory);
+        if (restoreFocus && !activeView.isConnected) {
+            const targets = panel.querySelectorAll(`[data-type="event"][data-id="${CSS.escape(String(id))}"]`);
+            const button = [...targets].find(element => element.dataset.eventAction === action) || targets[0];
+            button?.focus({ preventScroll: true });
+        }
+        return;
+    }
     if (shouldReturnToNotebook) {
         renderNotebookPanel();
     } else if (type === 'managed') {
@@ -8621,8 +8797,8 @@ Evidence status: ${normalizeDiscoveryEvidence(item.evidenceLevel)}. Treat inferr
 Maintain this as a current world state at the stated location. When the roleplay reaches this location or naturally connects to its focus, make the observable state available through concrete action, sound, dialogue, movement, or physical detail. Let the state develop from the characters' actual responses, using the listed interactions as possibilities.`;
 }
 
-function buildActiveInjectionSummary() {
-    const active = getActiveInjectionItems();
+function buildActiveInjectionSummary(memory) {
+    const active = getActiveInjectionItems(memory);
     if (!active.length) return '';
     return active.map(item => `${statusLabel(item.status)} · ${item.title} @ ${item.locationName}`).join('\n');
 }
@@ -8680,6 +8856,7 @@ function readSavedInjectionContext(ctx, preferAttached = false) {
     if (!lifecycleEnabled || !notebookFilesReady || !getStableChatSignature()) return null;
     const settings = ctx.extensionSettings?.[MODULE_NAME] || {};
     const key = getCurrentCharacterKey();
+    if (!notebookFileIndex?.keys.includes(key)) return null;
     const resetToken = getSharedNotebookResetToken(settings, key);
     // Only persisted shared data may influence the RP. During a write use
     // its previous verified copy, not the optimistic cache or chat copy.
@@ -8958,7 +9135,7 @@ function setupExtensionButtonInSettings() {
                     <select id="mma-theme-setting" class="text_pole">
                         <option value="marauder" ${getThemeKey() === 'marauder' ? 'selected' : ''}>Marauder's Map (HP AU)</option>
                         <option value="modern" ${getThemeKey() === 'modern' ? 'selected' : ''}>S.H.I.E.L.D. Field Locator (MCU AU)</option>
-                        <option value="bonbon" ${getThemeKey() === 'bonbon' ? 'selected' : ''}>Bonbon Board</option>
+                        <option value="around" ${getThemeKey() === 'around' ? 'selected' : ''}>Around</option>
                     </select>
                 </div>
                 <div class="mma-settings-field mma-settings-output-field">
@@ -9122,44 +9299,45 @@ function handleMapLifecycleReady() {
 }
 
 function bindAppLifecycleHooks() {
-    if (appLifecycleHooksBound) return;
     const context = safeContext();
     const eventSource = context?.eventSource;
     const eventTypes = context?.event_types || context?.eventTypes || {};
-    if (!eventSource?.on) return;
-
-    const seen = new Set();
-    const handlers = [];
     for (const key of ['APP_INITIALIZED', 'APP_READY']) {
-        const eventName = eventTypes[key];
-        if (!eventName || seen.has(eventName)) continue;
-        seen.add(eventName);
-        const handler = () => handleMapLifecycleReady();
-        eventSource.on(eventName, handler);
-        handlers.push({ eventName, handler });
+        bindMapEventHook(appLifecycleHandlers, eventSource, eventTypes[key], handleMapLifecycleReady);
     }
-    appLifecycleHandlers = handlers;
-    appLifecycleHooksBound = handlers.length > 0;
 }
 
-function unbindAppLifecycleHooks() {
-    if (!appLifecycleHooksBound && !appLifecycleHandlers.length) return;
-    const context = safeContext();
-    const eventSource = context?.eventSource;
-    for (const { eventName, handler } of appLifecycleHandlers) {
+function bindMapEventHook(bindings, eventSource, eventName, handler) {
+    if (!eventSource?.on || !eventName || bindings.some(binding =>
+        binding.eventSource === eventSource && binding.eventName === eventName && binding.handler === handler)) return;
+    eventSource.on(eventName, handler);
+    bindings.push({ eventSource, eventName, handler });
+}
+
+function unbindMapEventHooks(bindings) {
+    for (let index = bindings.length - 1; index >= 0; index--) {
+        const { eventSource, eventName, handler } = bindings[index];
+        const remove = typeof eventSource.off === 'function' ? eventSource.off : eventSource.removeListener;
+        if (typeof remove !== 'function') continue;
         try {
-            if (typeof eventSource?.off === 'function') eventSource.off(eventName, handler);
-            else if (typeof eventSource?.removeListener === 'function') eventSource.removeListener(eventName, handler);
-        } catch { /* noop */ }
+            remove.call(eventSource, eventName, handler);
+            bindings.splice(index, 1);
+        } catch { /* Keep the binding recorded if this host could not remove it. */ }
     }
-    appLifecycleHandlers = [];
-    appLifecycleHooksBound = false;
+}
+
+function unbindMapStartupHooks() {
+    unbindMapEventHooks(appLifecycleHandlers);
+    if (!initDomReadyHandler) return;
+    document.removeEventListener('DOMContentLoaded', initDomReadyHandler);
+    initDomReadyHandler = null;
 }
 
 function init() {
     if (!lifecycleEnabled || initialized || !isContextReady()) return;
 
     initialized = true;
+    unbindMapStartupHooks();
     rememberCurrentChatSignature();
     safeInitStep('setupExtensionButtonInSettings', setupExtensionButtonInSettings);
     safeInitStep('ensureExtensionsMenuButton', ensureExtensionsMenuButton);
@@ -9180,21 +9358,15 @@ function init() {
     preloadHandle = preloadUsesIdle ? requestIdleCallback(startNotebookPreload, {timeout:5000}) : setTimeout(startNotebookPreload,900);
 
     safeInitStep('event hooks', () => {
-        const { eventSource, event_types } = stContext();
-        if (!chatChangedHooked && eventSource?.on && event_types?.CHAT_CHANGED) {
-            eventSource.on(event_types.CHAT_CHANGED, handleMapChatChanged);
-            chatChangedHooked = true;
-        }
-        if (!generationPromptHooked && eventSource?.on && event_types?.GENERATION_AFTER_COMMANDS) {
-            eventSource.on(event_types.GENERATION_AFTER_COMMANDS, syncSelectionBeforeGeneration);
-            generationPromptHooked = true;
-        }
+        const context = stContext();
+        const eventTypes = context.event_types || context.eventTypes || {};
+        bindMapEventHook(mapRuntimeHandlers, context.eventSource, eventTypes.CHAT_CHANGED, handleMapChatChanged);
+        bindMapEventHook(mapRuntimeHandlers, context.eventSource, eventTypes.GENERATION_AFTER_COMMANDS, syncSelectionBeforeGeneration);
     });
 }
 
 function startLifecycleInit() {
     if (!lifecycleEnabled || initialized) return;
-    bindAppLifecycleHooks();
 
     // Re-enabling after SillyTavern is already ready should initialize immediately.
     // During normal startup, APP_INITIALIZED / APP_READY perform the setup instead.
@@ -9202,6 +9374,7 @@ function startLifecycleInit() {
         handleMapLifecycleReady();
         return;
     }
+    bindAppLifecycleHooks();
 
     // One standard DOM readiness callback is retained only for clients where the
     // extension activate hook runs before the document is interactive.
@@ -9228,6 +9401,7 @@ export function onEnable() {
 export function onDisable() {
     lifecycleEnabled = false;
     lifecycleEpoch += 1;
+    mapOpenRequest = null;
     if (promptSyncTimer !== null) clearTimeout(promptSyncTimer);
     promptSyncTimer = null;
     if (preloadHandle !== null) {
@@ -9241,7 +9415,6 @@ export function onDisable() {
     hideActiveMapLoaders();
     spellCasting = false;
     visibleTrackedRouteKey = '';
-    stopMarauderSerifProtection();
     stopMapUiLocaleObservers();
     initialized = false;
     activeMapConfirmation?.();
@@ -9251,24 +9424,10 @@ export function onDisable() {
     try {
         safeContext()?.setExtensionPrompt?.(EXTENSION_PROMPT_KEY, '');
     } catch { /* noop */ }
-    try {
-        const { eventSource, event_types } = stContext();
-        if (chatChangedHooked && typeof eventSource?.off === 'function' && event_types?.CHAT_CHANGED) {
-            eventSource.off(event_types.CHAT_CHANGED, handleMapChatChanged);
-            chatChangedHooked = false;
-        }
-        if (generationPromptHooked && typeof eventSource?.off === 'function' && event_types?.GENERATION_AFTER_COMMANDS) {
-            eventSource.off(event_types.GENERATION_AFTER_COMMANDS, syncSelectionBeforeGeneration);
-            generationPromptHooked = false;
-        }
-    } catch { /* noop */ }
+    unbindMapEventHooks(mapRuntimeHandlers);
     lastKnownChatSignature = '';
     lastKnownChatMetadata = null;
-    unbindAppLifecycleHooks();
-    if (initDomReadyHandler) {
-        try { document.removeEventListener('DOMContentLoaded', initDomReadyHandler); } catch { /* noop */ }
-        initDomReadyHandler = null;
-    }
+    unbindMapStartupHooks();
     document.getElementById(EXTENSION_ROOT_ID)?.remove();
     document.getElementById('mma-extension-menu-button')?.remove();
     document.getElementById('mma-settings-block')?.remove();
