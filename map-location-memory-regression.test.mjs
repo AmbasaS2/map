@@ -66,7 +66,7 @@ test('map view passes memory through canvas and location selection', () => {
 
 test('location panel reuses supplied memory and preserves direct fallback', () => {
   assert.match(panel, /const memory = memoryArg \|\| ensureMemory\(\);/);
-  assert.match(panel, /renderLocationEventSummaryCard\(event, location\)/);
+  assert.match(panel, /renderLocationEventSummaryCard\(event, location, memory\)/);
   assert.match(panel, /renderActionPanel\(location\.id, false\)/);
 });
 

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 
 const source = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
 function part(from, to) {
@@ -12,24 +13,28 @@ function part(from, to) {
     assert.ok(i >= 0 && j > i, 'missing source snippet: ' + from);
     return source.slice(i, j);
 }
+const playwrightModule = process.env.MAP_TEST_PLAYWRIGHT;
 const browser = [process.env.MAP_TEST_CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium',
     '/usr/bin/chromium-browser', '/snap/bin/chromium',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p));
 
-test('native Chromium DOM: localized changes, font protection, marker identity, panel identity, resize and close', { skip: !browser && 'Set MAP_TEST_CHROME to a Chromium executable' }, () => {
+test('native Chromium DOM: localized changes, host font inheritance, marker identity, panel identity, resize and close', { skip: !browser && 'Set MAP_TEST_CHROME to a Chromium executable' }, async () => {
     const code = [
         part('function isKoreanMapLocale()', 'function getMapNarrativeLanguage('),
+        part('function formatCompactMapTime(', 'function getSettings('),
         part('function localizeMapUiText(', 'function stContext('),
-        part('const MARAUDER_SERIF_FONT', 'function applyThemeClass('),
         part("let visibleTrackedRouteKey = '';", 'function renderTrackedCard('),
         part('function isMapOverlayVisible()', 'function beginMapGeneration('),
         part('function normalizePreviousMapSnapshot(', 'function createPreviousMapSnapshot('),
         part('function setupDebugHooks()', 'function setupOverlayDebugObserver('),
         part('function getViewportHeight()', 'function createRoot('),
         part('function closeMap(', 'function setBusy('),
-        part('const mapCanvasLayoutKeys', 'function renderDiscoveryListPanel('),
+        part('let showMapPeople', 'function renderMapView('),
+        part('async function handleMapViewClick(', 'function renderDiscoveryListPanel('),
         part('async function dismissDiscovery(', 'function stripEventLinesFromLocationPalette('),
         part('function stripEventLinesFromLocationPalette(', 'function renderActionPanel('),
+        part('function renderActionButtons(', 'function getManageTargetInfo('),
+        part('function actionToStatus(', 'function snapshotManagedItem('),
     ].join('\n');
     const harness = `
 const EXTENSION_ROOT_ID = 'mma-test-root';
@@ -38,11 +43,10 @@ const ENGLISH_UI = { '닫기': 'Close', '검색': 'Search', '수첩': 'Notebook'
 const getMapUiDictionary = () => ENGLISH_UI;
 const formatMapUiTemplate = (locale, key, value) => key === 'routeLegend' ? '👣 ' + value : value;
 let locale = 'ko-kr', theme = 'modern', activeMapGeneration = null, mapResizeState = null, activeMapConfirmation = null;
-let saves = 0, memory, fullViewCalls = 0, debugHookController = null;
+let saves = 0, memory, fullViewCalls = 0, debugHookController = null, mapOpenRequest = null, directAction = null;
 const getCurrentLocale = () => locale;
 const getThemeKey = () => theme;
 const isModernTheme = () => theme === 'modern';
-const isBonbonTheme = () => theme === 'bonbon';
 const isMarauderTheme = () => theme === 'marauder';
 const getThemeConfig = () => ({ key: theme, locationInfoIcon: '🎨' });
 const getDiscoveryUiConfig = () => ({ name: '검색' });
@@ -70,6 +74,7 @@ const handleFootstepClick = () => {};
 const renderDiscoveryPanel = () => {};
 const refreshLocation = () => {};
 const renderActionPanel = () => {};
+const handleManageAction = (type, id, action, view) => { directAction = [type, id, action, view.dataset.mmaDirectQuests].join(':'); };
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 const assert = (value, message) => { if (!value) throw Error(message); };
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -77,12 +82,14 @@ const el = id => document.getElementById(id);
 const q = selector => document.querySelector(selector);
 ${code}
 function reset(nextTheme) {
-    stopMarauderSerifProtection();
     stopMapUiLocaleObservers();
     visibleTrackedRouteKey = '';
     theme = nextTheme;
-    el(EXTENSION_ROOT_ID).innerHTML = '<div id="mma-overlay"><div id="mma-window" class="mma-theme-' + theme + '"><nav class="mma-toolbar-actions"><button data-action="recommend">검색</button></nav><div id="mma-map-canvas"></div><aside id="mma-side-panel"></aside></div></div>';
+    el(EXTENSION_ROOT_ID).innerHTML = '<div id="mma-overlay"><div id="mma-window" class="mma-theme-' + theme + '"><div id="mma-content"><div class="mma-region-name"></div><div class="mma-region-time"></div><span class="mma-last-checked"></span><nav class="mma-toolbar-actions"><button data-action="recommend">검색</button></nav><div id="mma-map-canvas" class="mma-map-canvas"></div><nav class="mma-map-filters"><button data-action="toggle-people" aria-pressed="true"><span data-count></span></button><button data-action="toggle-discoveries" aria-pressed="true"><span data-count></span></button><button data-action="all-quests" aria-pressed="false"><span data-count></span></button><button data-action="current-location"></button></nav><aside id="mma-side-panel"></aside></div></div></div>';
+    el('mma-window').addEventListener('click', handleMapViewClick);
+    showMapPeople = showMapDiscoveries = true;
     memory = {
+        managedItems: [],
         selectedLocationId: 'a',
         map: { currentLocationId: 'a', locations: [
             { id:'a', name:'Same', icon:'A', situation:'first', present:['검색'] },
@@ -95,53 +102,18 @@ function reset(nextTheme) {
     };
     memory.map.locations[0].name = 'Unique';
 }
-async function fontTest() {
-    reset('modern');
-    const root = el('mma-window');
-    root.insertAdjacentHTML('beforeend','<div id="font-parent"><span id="font-text" style="font-family:monospace">text</span><i id="font-icon" class="fa-solid" style="font-family:IconFont">icon</i></div>');
-    const target = el('font-text'), parent = el('font-parent'), icon = el('font-icon');
-    const originalQuery = root.querySelectorAll.bind(root);
-    let rootScans = 0;
-    root.querySelectorAll = (...args) => { rootScans++; return originalQuery(...args); };
-    startMarauderSerifProtection();
-    const initial = rootScans;
-    assert(sameProtectedFontFamily(target.style.fontFamily, SHIELD_SANS_FONT), 'Shield initial font');
-    assert(icon.style.fontFamily === 'IconFont', 'icon font overridden');
-    target.style.width = '12px';
-    target.classList.add('selected');
-    target.textContent = 'new text';
-    await tick();
-    assert(rootScans === initial, 'unrelated class/style/text re-scanned root');
-    target.style.setProperty('font-family','serif','important');
-    await tick();
-    assert(sameProtectedFontFamily(target.style.fontFamily, SHIELD_SANS_FONT), 'external font override not repaired');
-    assert(rootScans === initial, 'external font override re-scanned root');
-    parent.insertAdjacentHTML('beforeend','<span id="new-font">new</span>');
-    await tick();
-    assert(sameProtectedFontFamily(el('new-font').style.fontFamily, SHIELD_SANS_FONT), 'new subtree not protected');
-    parent.classList.add('fa-solid');
-    await tick();
-    assert(target.style.fontFamily === 'monospace', 'font not restored on icon ancestry');
-    parent.classList.remove('fa-solid');
-    await tick();
-    assert(sameProtectedFontFamily(target.style.fontFamily, SHIELD_SANS_FONT), 'font not restored after icon ancestry removed');
-    root.className = 'mma-theme-bonbon';
-    startMarauderSerifProtection();
-    assert(!marauderSerifObserver && target.style.fontFamily === 'monospace', 'Bonbon should restore and not observe fonts');
-    target.style.fontFamily = 'cursive';
-    await tick();
-    assert(target.style.fontFamily === 'cursive', 'Bonbon inherited font overwritten');
-    root.className = 'mma-theme-marauder';
-    root.insertAdjacentHTML('beforeend','<button class="mma-spell-button"><span id="spell-text">spell</span></button><p id="plain">plain</p>');
-    startMarauderSerifProtection();
-    assert(sameProtectedFontFamily(el('spell-text').style.fontFamily, MARAUDER_SERIF_FONT), 'Marauder spell span not protected');
-    assert(!el('plain').style.fontFamily, 'Marauder overbroad');
-    el('spell-text').parentElement.classList.remove('mma-spell-button');
-    await tick();
-    assert(!el('spell-text').style.fontFamily, 'removed spell class retained protected font');
-    closeMap();
-    assert(!marauderSerifObserver && protectedOriginalFonts.size === 0, 'close did not stop font observer');
+function fontTest() {
+    document.body.style.fontFamily = 'monospace';
+    for (const theme of ['marauder', 'modern', 'around']) {
+        reset(theme);
+        const root = el('mma-window');
+        root.insertAdjacentHTML('beforeend','<div class="mma-brand">Text</div><button class="mma-spell-button">Spell</button><i id="font-icon" class="fa-solid" style="font-family:IconFont">icon</i>');
+        assert(getComputedStyle(q('.mma-brand')).fontFamily === 'monospace', theme + ' text did not inherit host font');
+        assert(getComputedStyle(q('.mma-spell-button')).fontFamily === 'monospace', theme + ' button did not inherit host font');
+        assert(getComputedStyle(el('font-icon')).fontFamily === 'IconFont', theme + ' icon font overwritten');
+    }
 }
+
 async function localeTest() {
     locale = 'en';
     const root = document.createElement('section');
@@ -192,11 +164,34 @@ async function renderTest(nextTheme) {
     assert(restore.disabled && !refresh.disabled, 'Generation completion re-enabled an unavailable restore');
     renderCanvas(memory);
     selectLocation('a',memory);
-    const canvas = el('mma-map-canvas'), panel = el('mma-side-panel'), card = panel.firstElementChild;
+    const canvas = el('mma-map-canvas'), panel = el('mma-side-panel');
     const node = q('.mma-node[data-id="a"]'), foot = q('.mma-footstep'), marker = q('.mma-discovery-marker[data-discovery-id="d1"]'), handle = el('mma-map-resize-handle');
     const savesBefore = saves;
+    q('[data-action="toggle-people"]').click();
+    q('[data-action="toggle-discoveries"]').click();
+    assert(getComputedStyle(foot).display === 'none' && getComputedStyle(marker).display === 'none', 'visibility toggles did not hide markers');
+    q('[data-action="toggle-people"]').click();
+    q('[data-action="toggle-discoveries"]').click();
+    assert(q('.mma-footstep') === foot && q('.mma-discovery-marker') === marker && saves === savesBefore, 'visibility toggles changed nodes or persisted memory');
+    q('[data-action="all-quests"]').click();
+    assert(q('.mma-quest-panel').textContent.includes('quest') && q('.mma-quest-panel [data-event-action="hold"]'), 'all quests missing content or direct actions');
+    q('.mma-quest-panel [data-event-action="hold"]').click();
+    assert(directAction === 'event:e:hold:all', 'quest action was not routed from the full list');
+    q('[data-action="quest-location"]').click();
+    assert(isViewingLocationPanel('a') && q('[data-event-action="inject"]'), 'quest location jump or direct actions missing');
+    q('[data-event-action="inject"]').click();
+    assert(directAction === 'event:e:inject:location', 'quest action was not routed from location details');
+    memory.managedItems.push({ sourceId: 'event:e', status: 'char_notice' });
+    const showsCharacterNotice = () => q('.mma-event-card.char_notice [data-event-action="char"][aria-pressed="true"]');
+    renderLocationPanel('a',memory);
+    assert(showsCharacterNotice(), 'location details do not present the saved character notice consistently');
+    renderAllQuests(memory);
+    assert(showsCharacterNotice(), 'quest list does not present the saved character notice consistently');
+    memory.managedItems.pop();
     selectLocation('a',memory);
-    assert(panel.firstElementChild === card && saves === savesBefore, nextTheme + ' repeat selection rebuilt/saved');
+    const currentCard = panel.firstElementChild;
+    selectLocation('a',memory);
+    assert(panel.firstElementChild === currentCard && saves === savesBefore, nextTheme + ' repeat selection rebuilt/saved');
     panel.innerHTML = '<div class="mma-notebook-panel">Notebook</div>';
     const notebook = panel.firstElementChild;
     showTrackedRoute('t');
@@ -219,14 +214,19 @@ async function renderTest(nextTheme) {
     memory.map.locations[1].situation = 'new AI content';
     memory.map.footsteps[0].status = 'new';
     memory.map.events[0].status = 'ignored';
+    memory.map.regionName = 'Updated region';
+    memory.generatedAt = '2026-12-02T13:45:00.000Z';
     refreshVisibleMapAfterBackgroundUpdate({locationId:'b'});
     assert(panel.firstElementChild !== cardB && panel.textContent.includes('new AI content'), 'changed location did not refresh');
+    assert(q('.mma-region-name').textContent === 'Updated region' && q('.mma-last-checked').textContent === '12.02 13:45', 'saved map header did not update');
     assert(q('.mma-node[data-id="a"]') === node && !node.querySelector('.mma-event-badge') && q('.mma-footstep') === foot && foot.title.endsWith('new'), 'badge/footstep change rebuilt unchanged markers');
     await dismissDiscovery('d2');
     assert(!q('.mma-discovery-marker[data-discovery-id="d2"]') && q('.mma-discovery-marker[data-discovery-id="d1"]') === marker && el('mma-map-resize-handle') === handle, 'last discovery removal rebuilt unrelated elements');
     memory.map.footsteps.push({id:'p2',locationId:'a',label:'New',visibleName:true});
     refreshMapCanvasMarkers(memory);
     assert(q('.mma-footstep[data-footstep-id="p2"]') && el('mma-map-resize-handle') === handle, 'collision layout or resize handle failed');
+    q('[data-action="current-location"]').click();
+    assert(isViewingLocationPanel('a') && memory.map.currentLocationId === 'a', 'return changed the actual location or missed its panel');
     assert(fullViewCalls === 0, 'whole map render called');
     await tick();
     if (nextTheme === 'modern') {
@@ -249,7 +249,7 @@ async function renderTest(nextTheme) {
     try {
         await fontTest();
         await localeTest();
-        for (const current of ['marauder','modern','bonbon']) await renderTest(current);
+        for (const current of ['marauder','modern','around']) await renderTest(current);
         document.body.dataset.result = 'pass';
     } catch (error) {
         document.body.dataset.result = 'fail';
@@ -260,7 +260,25 @@ async function renderTest(nextTheme) {
     const dir = mkdtempSync(join(tmpdir(), 'map-ui-test-'));
     try {
         const html = join(dir, 'test.html');
-        writeFileSync(html, '<!doctype html><meta charset="utf-8"><body><div id="mma-test-root"></div><pre id="result"></pre><script>' + harness + '</script>');
+        const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
+        const htmlSource = '<!doctype html><meta charset="utf-8"><style>' + css + '</style><body><div id="mma-test-root"></div><pre id="result"></pre><script>' + harness + '</script>';
+        if (playwrightModule) {
+            const { chromium } = createRequire(import.meta.url)(playwrightModule);
+            const instance = await chromium.launch({ executablePath: browser });
+            try {
+                const page = await instance.newPage();
+                const errors = [];
+                page.on('pageerror', error => errors.push(error.message));
+                await page.setContent(htmlSource);
+                await page.waitForFunction(() => document.body.dataset.result, undefined, { timeout: 15000 });
+                const status = await page.locator('body').getAttribute('data-result');
+                assert.equal(status, 'pass', await page.locator('#result').textContent() || errors.join('\n'));
+            } finally {
+                await instance.close();
+            }
+            return;
+        }
+        writeFileSync(html, htmlSource);
         const args = ['--headless=new', '--disable-gpu', '--disable-dev-shm-usage', '--no-first-run',
             '--user-data-dir=' + join(dir, 'profile'), '--virtual-time-budget=4000', '--dump-dom', pathToFileURL(html).href];
         if (process.getuid?.() === 0) args.unshift('--no-sandbox');
@@ -271,6 +289,28 @@ async function renderTest(nextTheme) {
     } finally {
         rmSync(dir, {recursive:true,force:true});
     }
+});
+
+test('collision checks reserve the corners of a place label as well as the pin', () => {
+    const collision = new Function(
+        part('function hasFootstepCollision(', 'function getFootstepPosition(') + '\nreturn hasFootstepCollision;')();
+    const place = { x: 50, y: 50, r: 13, halfWidth: 14, halfHeight: 10 };
+    assert.equal(collision(62, 59, [place]), true);
+    assert.equal(collision(66, 61, [place]), false);
+});
+
+test('Bonbon theme migration saves the display choice once and leaves all map data intact', () => {
+    const notebook = { trackedPeople: { a: { name: 'Else' } }, managedItems: [{ id: 'quest' }] };
+    const settings = { theme: 'bonbon', characterNotebooks: notebook };
+    let saves = 0;
+    const create = new Function('THEME_OPTIONS', 'getSettings', 'saveSettings',
+        part('function normalizeTheme(', 'function getThemeConfig(') + '\nreturn getThemeKey;');
+    const getTheme = create({ marauder: {}, modern: {}, around: {} }, () => settings, () => saves++);
+    assert.equal(getTheme(), 'around');
+    assert.equal(settings.theme, 'around');
+    assert.equal(getTheme(), 'around');
+    assert.equal(saves, 1);
+    assert.equal(settings.characterNotebooks, notebook);
 });
 
 test('extension settings buttons leave font size to the SillyTavern host', () => {

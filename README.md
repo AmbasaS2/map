@@ -13,7 +13,7 @@
 
 ## 📥 Installation and First Steps
 
-**Current version: 3.2.19.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
+**Current version: 3.2.20.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
 
 Quest cards display unavailable reward information in the interface language and keep authored reward text.
 
@@ -58,15 +58,12 @@ Choose the API used to generate map content.
 |---|---|
 | **Marauder's Map (HP AU)** | A magical-map theme drawn in parchment, ink, and footprints. It also suits fantasy AUs and medieval settings. |
 | **S.H.I.E.L.D. Field Locator (MCU AU)** | An MCU AU theme that displays locations and character position signals like an agency control terminal from the Winter Soldier era. |
-| **Bonbon Board** | A miniature-board-game theme that places emoji location cards and named character pieces on a sweet-colored game board. |
+| **Around** | A light navigation-style map with place markers and a blue current-position indicator. |
 
 <p align="center">
   <a href="assets/readme/guides/shield.webp"><img src="assets/readme/guides/shield.webp" alt="기관 관제 지도 / S.H.I.E.L.D. Field Locator" width="640" /></a>
 </p>
 
-<p align="center">
-  <a href="assets/readme/guides/bonbon.webp"><img src="assets/readme/guides/bonbon.webp" alt="봉봉보드 / Bonbon Board" width="640" /></a>
-</p>
 
 The theme changes the screen colors, markers, and button names. Regardless of theme, the map uses the same structure and generates its contents from the world, era, and locations established by the current roleplay and character information.
 
@@ -95,7 +92,7 @@ For a separate connection profile, one full-map generation shares its activated-
 
 Adjust map text from 10 to 24 px. The default is 13 px, and all three themes use the same font-size scale.
 
-Bonbon Board inherits the font of the current SillyTavern theme. Marauder's Map and S.H.I.E.L.D. Field Locator use their own display fonts while still following the same size setting.
+All three themes inherit the current SillyTavern font and share the Map font-size setting.
 
 ### 🧹 Shared Map Data Cleanup
 
@@ -127,7 +124,7 @@ Select **Map** in the Extensions menu, then use the activation button for the ch
 
 - **Marauder's Map:** `I solemnly swear that I am up to no good.`
 - **S.H.I.E.L.D. Field Locator:** `보안 인증 후 신호망 접속` (Connect After Security Authentication) for a new map, or `보안 인증 후 기록 복원` (Restore Record After Security Authentication) when a map is already saved
-- **Bonbon Board:** `봉봉보드 시작하기` (Start Bonbon Board) for a new map, or `봉봉보드 이어하기` (Continue Bonbon Board) when a map is already saved
+- **Around:** `지도 열기`
 
 - If the current chat already has a saved map, the existing map opens again.
 - If there is no saved map, the extension reads the recent roleplay and creates a new one.
@@ -160,7 +157,9 @@ If you move to another chat or disable the extension, a late result from the pre
 | **Upper-right `🪄` / `📡` / `🔑`** | Runs a separate request to explore things not yet shown on the current map. |
 | **Handle below the board** | Drag up or down to resize the map board's height. |
 
-On Bonbon Board, emoji cards representing locations are placed along the four-sided game path. Regular location cards always have a thin milk-chocolate border and grow slightly on hover without changing position. Selecting a card opens its location name and full details. Character pieces display the character's name and sit inside the path near their linked location, while emoji discoveries appear outside the path near that same location. The actual current location is highlighted in pistachio, and the location opened by the user is highlighted in fig.
+Around highlights the roleplay position in blue. The selected place has a separate outline. An existing Bonbon Board theme setting is automatically moved to Around while keeping saved maps, notebook entries, and tracking records.
+
+Use the filters beneath the board to show or hide people and discoveries. **Quests** opens the complete list, and **Current location** returns the selection to the roleplay position. Individual quest actions are available both in the list and in the location details.
 
 The area, time, and scene summary appear above the map. **S.H.I.E.L.D. Field Locator (MCU AU)** also shows when the map was last checked.
 
@@ -277,7 +276,7 @@ The button in the upper-right corner of the map board uses a separate AI request
 |---|---|---|
 | **Marauder's Map (HP AU)** | `🪄` **Revelio** | Basic: 5–7 items, up to 5,000 tokens / Saver: 3–5 items, up to 2,500 tokens |
 | **S.H.I.E.L.D. Field Locator (MCU AU)** | `📡` **주변 상황 탐색** (Nearby Scan) | Basic: 5–7 items, up to 5,000 tokens / Saver: 3–5 items, up to 2,500 tokens |
-| **Bonbon Board** | `🔑` **열쇠 카드** (Key Card) | Basic: 5–7 items, up to 5,000 tokens / Saver: 3–5 items, up to 2,500 tokens |
+| **Around** | `🔎` **주변 탐색** (Explore nearby) | Basic: 5–7 items, up to 5,000 tokens / Saver: 3–5 items, up to 2,500 tokens |
 
 The counts in the table are target ranges. Duplicate or incorrectly formatted results are excluded, so fewer items may actually appear.
 
@@ -476,15 +475,12 @@ Refreshing the full map or a single location saves the immediately preceding sta
 |---|---|
 | **Marauder's Map (HP AU)** | 양피지와 잉크, 발자국으로 펼쳐지는 마법 지도 테마입니다. 판타지 AU나 중세 배경에도 잘 어울립니다. |
 | **S.H.I.E.L.D. Field Locator (MCU AU)** | 윈터솔져 시기의 기관 관제 단말처럼 장소와 인물의 위치 신호를 확인하는 MCU AU 테마입니다. |
-| **Bonbon Board** | 달콤한 색의 게임판에 이모지 장소 카드와 이름이 붙은 인물 말을 놓는 미니어처 보드게임 테마입니다. |
+| **Around** | 밝은 배경, 장소 마커, 파란 현재 위치 표시를 사용하는 내비게이션 스타일 지도입니다. |
 
 <p align="center">
   <a href="assets/readme/guides/shield.webp"><img src="assets/readme/guides/shield.webp" alt="기관 관제 지도 / S.H.I.E.L.D. Field Locator" width="640" /></a>
 </p>
 
-<p align="center">
-  <a href="assets/readme/guides/bonbon.webp"><img src="assets/readme/guides/bonbon.webp" alt="봉봉보드 / Bonbon Board" width="640" /></a>
-</p>
 
 테마는 화면의 색·표식·버튼 이름을 바꿉니다. 어느 테마를 선택해도 지도 내용은 현재 RP와 캐릭터 정보의 세계·시대·장소를 기준으로 같은 구조에서 생성됩니다.
 
@@ -511,7 +507,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 지도 안의 글씨 크기를 10~24px 범위에서 조절하며 기본값은 13px입니다. 세 테마 모두 같은 글씨 크기 배율을 사용합니다.
 
-Bonbon Board는 현재 실리태번 테마의 글꼴을 상속합니다. Marauder's Map과 S.H.I.E.L.D. Field Locator는 각 테마의 화면용 글꼴을 사용하되 같은 크기 설정을 따릅니다.
+세 테마 모두 현재 실리태번 글꼴을 상속하고 같은 지도 글자 크기 설정을 사용합니다.
 
 ### 🧹 공용 지도 데이터 정리
 
@@ -543,7 +539,7 @@ Bonbon Board는 현재 실리태번 테마의 글꼴을 상속합니다. Maraude
 
 - **Marauder's Map:** `I solemnly swear that I am up to no good.`
 - **S.H.I.E.L.D. Field Locator:** 새 지도는 `보안 인증 후 신호망 접속`, 저장된 지도가 있으면 `보안 인증 후 기록 복원`
-- **Bonbon Board:** 새 지도는 `봉봉보드 시작하기`, 저장된 지도가 있으면 `봉봉보드 이어하기`
+- **Around:** `지도 열기`
 
 - 현재 채팅에 저장된 지도가 있으면 기존 지도를 다시 펼칩니다.
 - 저장된 지도가 없으면 최근 RP를 읽어 새 지도를 만듭니다.
@@ -576,7 +572,9 @@ Bonbon Board는 현재 실리태번 테마의 글꼴을 상속합니다. Maraude
 | **오른쪽 위 `🪄` / `📡` / `🔑`** | 현재 지도에 아직 표시되지 않은 것을 별도 요청으로 탐색합니다. |
 | **지도판 아래 핸들** | 위아래로 드래그해 지도판의 높이를 조절합니다. |
 
-Bonbon Board에서는 네 면의 게임 경로 위에 장소를 나타내는 이모지 카드를 놓습니다. 일반 장소 카드에도 얇은 밀크초콜릿색 테두리가 항상 보이고, 마우스를 올리면 위치를 유지한 채 조금 커집니다. 카드를 누르면 장소 이름과 전체 정보가 열립니다. 인물 말에는 캐릭터 이름이 함께 표시되며 연결된 장소의 경로 안쪽에, 탐색으로 발견한 이모지는 같은 장소의 경로 바깥쪽에 놓입니다. 실제 현재 위치는 피스타치오색으로, 사용자가 열어 본 장소는 무화과색으로 강조합니다.
+Around에서는 RP의 현재 위치를 파란색으로 표시하고, 열어 본 장소에는 별도 테두리를 표시합니다. 기존 Bonbon Board 설정은 Around로 이전되며 지도, 수첩, 추적 기록은 그대로 이어집니다.
+
+지도 아래에서 인물과 발견 표시를 켜거나 끌 수 있습니다. **퀘스트**를 누르면 전체 목록이 열리고, **현재 위치**를 누르면 RP의 현재 위치가 선택됩니다. 장소 상세와 전체 목록에서 개별 퀘스트의 반영 방식을 선택할 수 있습니다.
 
 지도 위쪽에는 현재 구역, 시간대와 장면 요약이 표시됩니다. **S.H.I.E.L.D. Field Locator (MCU AU)**에서는 지도를 마지막으로 확인한 시각도 함께 표시됩니다.
 
@@ -693,7 +691,7 @@ Bonbon Board에서는 네 면의 게임 경로 위에 장소를 나타내는 이
 |---|---|---|
 | **Marauder's Map (HP AU)** | `🪄` **Revelio** | 기본 5~7개·최대 5,000토큰 / 절약 3~5개·최대 2,500토큰 |
 | **S.H.I.E.L.D. Field Locator (MCU AU)** | `📡` **주변 상황 탐색** | 기본 5~7개·최대 5,000토큰 / 절약 3~5개·최대 2,500토큰 |
-| **Bonbon Board** | `🔑` **열쇠 카드** | 기본 5~7개·최대 5,000토큰 / 절약 3~5개·최대 2,500토큰 |
+| **Around** | `🔎` **주변 탐색** | 기본 5~7개·최대 5,000토큰 / 절약 3~5개·최대 2,500토큰 |
 
 표의 개수는 목표 범위입니다. 중복되거나 형식이 맞지 않는 결과는 제외하므로 실제 표시 수는 더 적을 수 있습니다.
 
