@@ -7507,7 +7507,7 @@ function layoutMapMarkerElements(canvas, force) {
     mapMarkerPositions.set(canvas, positions.map(toPercent));
 
     const listKinds = new Set();
-    const compactWidth = 26;
+    const compactHalfWidth = 24;
     const deferredFootsteps = [];
     const placeMarker = (node, target, halfWidth, halfHeight, compact = false) => {
         node.classList.toggle('mma-marker-compact', compact);
@@ -7528,15 +7528,33 @@ function layoutMapMarkerElements(canvas, force) {
         const discovery = node.classList.contains('mma-discovery-marker');
         const target = getFootstepPosition(anchor, marker, occupied, candidates, bounds, discovery);
         // Give discoveries a chance to fit before optional compact people fill the gaps.
-        if (!target && node.classList.contains('mma-footstep') && compactWidth < halfWidth) {
-            deferredFootsteps.push({ node, anchor, halfHeight });
+        if (!target && node.classList.contains('mma-footstep') && compactHalfWidth < halfWidth) {
+            deferredFootsteps.push({ node, anchor, halfHeight: Math.max(24, halfHeight - 2) });
             continue;
         }
         placeMarker(node, target, halfWidth, halfHeight);
     }
-    for (const { node, anchor, halfHeight } of deferredFootsteps) {
-        const target = getFootstepPosition(anchor, { halfWidth: compactWidth, halfHeight }, occupied, candidates, bounds, true);
-        placeMarker(node, target, compactWidth, halfHeight, Boolean(target));
+    if (deferredFootsteps.length) {
+        const planCompactFootsteps = entries => {
+            const used = [...occupied];
+            return entries.map(entry => {
+                const size = { halfWidth: compactHalfWidth, halfHeight: entry.halfHeight };
+                const target = getFootstepPosition(entry.anchor, size, used, candidates, bounds, true);
+                if (target) used.push({ ...target, ...size });
+                return { entry, target };
+            });
+        };
+        let compactLayout = planCompactFootsteps(deferredFootsteps);
+        const missed = compactLayout.filter(item => !item.target);
+        if (missed.length && missed.length < compactLayout.length) {
+            // Earlier placements can consume the only suitable space for a later footprint.
+            const reordered = [...missed, ...compactLayout.filter(item => item.target)].map(item => item.entry);
+            const retry = planCompactFootsteps(reordered);
+            if (retry.filter(item => !item.target).length < missed.length) compactLayout = retry;
+        }
+        for (const { entry, target } of compactLayout) {
+            placeMarker(entry.node, target, compactHalfWidth, entry.halfHeight, Boolean(target));
+        }
     }
     mapMarkerListKinds.set(canvas, listKinds);
     syncMapMarkerListButton(canvas);
