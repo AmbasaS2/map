@@ -1,5 +1,9 @@
 // Simplified Chinese translations of extension-authored UI only.
 export const UI = Object.freeze({
+  "표식 목록": "标记列表",
+  "이전": "上一页",
+  "다음": "下一页",
+  "표시할 표식이 없습니다.": "没有可显示的标记。",
   "퀘스트": "任务",
   "현재 상황": "当前情况",
   "주변 인물": "附近人物",

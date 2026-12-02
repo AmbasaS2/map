@@ -1,5 +1,9 @@
 // Japanese translations of extension-authored UI only.
 export const UI = Object.freeze({
+  "표식 목록": "マーカー一覧",
+  "이전": "前へ",
+  "다음": "次へ",
+  "표시할 표식이 없습니다.": "表示するマーカーがありません。",
   "퀘스트": "クエスト",
   "현재 상황": "現在の状況",
   "주변 인물": "周囲の人物",

@@ -249,11 +249,40 @@ async function renderTest(nextTheme) {
         assert(measurements === closedMeasurements && panel.firstElementChild === hiddenCard, 'closed map measured or rendered');
     }
 }
+async function denseMarkerTest() {
+    reset('around');
+    const canvas = el('mma-map-canvas');
+    canvas.style.setProperty('width', '390px', 'important');
+    canvas.style.setProperty('height', '490px', 'important');
+    memory.map.footsteps = Array.from({ length: 610 }, (_, i) => ({
+        id: 'dense-person-' + i, locationId: 'a', label: 'Person ' + (i + 1), visibleName: true,
+    }));
+    memory.discoveries = Array.from({ length: 57 }, (_, i) => ({
+        id: 'dense-discovery-' + i, locationId: 'a', title: 'Discovery ' + (i + 1), emoji: '🔑',
+    }));
+    const before = saves;
+    renderCanvas(memory);
+    await new Promise(requestAnimationFrame);
+    const people = q('.mma-marker-group[data-marker-kind="people"]');
+    const discoveries = q('.mma-marker-group[data-marker-kind="discoveries"]');
+    assert(people?.textContent.includes('610') && discoveries?.textContent.includes('57'), 'dense marker counts were not preserved');
+    assert(!canvas.querySelector('.mma-footstep, .mma-discovery-marker'), 'dense markers caused unbounded canvas DOM');
+    const initial = people.style.cssText;
+    q('[data-action="toggle-people"]').click();
+    assert(getComputedStyle(people).display === 'none' && getComputedStyle(discoveries).display !== 'none', 'group visibility is not independent');
+    q('[data-action="toggle-people"]').click();
+    assert(people.style.cssText === initial && saves === before, 'toggle moved grouped markers or saved state');
+    people.click();
+    assert(document.querySelectorAll('.mma-marker-list li').length === 16, 'dense list did not paginate');
+    q('.mma-marker-list [data-page="1"]').click();
+    assert(q('.mma-marker-list li').textContent.includes('Person 17'), 'later grouped markers were not reachable');
+}
 (async () => {
     try {
         await fontTest();
         await localeTest();
         for (const current of ['marauder','modern','around']) await renderTest(current);
+        await denseMarkerTest();
         document.body.dataset.result = 'pass';
     } catch (error) {
         document.body.dataset.result = 'fail';
@@ -301,6 +330,17 @@ test('collision checks reserve the corners of a place label as well as the pin',
     const place = { x: 50, y: 50, r: 13, halfWidth: 14, halfHeight: 10 };
     assert.equal(collision(62, 59, [place]), true);
     assert.equal(collision(66, 61, [place]), false);
+});
+
+test('marker placement fits full rectangles and returns no position when crowded', () => {
+    const place = new Function(
+        part('function clampPositionValue(', 'function selectLocation(') + '\nreturn getFootstepPosition;')();
+    const bounds = { left: 0, top: 0, right: 160, bottom: 120 };
+    const size = { halfWidth: 20, halfHeight: 16 };
+    const obstacle = { x: 55, y: 45, halfWidth: 28, halfHeight: 22 };
+    const safe = { x: 108, y: 45 };
+    assert.deepEqual(place({ x: 90, y: 67 }, size, [obstacle], [{ x: 90, y: 67 }, safe], bounds), safe);
+    assert.equal(place({ x: 90, y: 67 }, size, [obstacle], [{ x: 90, y: 67 }], bounds), null);
 });
 
 test('Bonbon theme migration saves the display choice once and leaves all map data intact', () => {

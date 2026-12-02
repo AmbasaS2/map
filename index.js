@@ -27,7 +27,7 @@ const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
 const DEBUG_LOG_LIMIT = 40;
 const memoryDebugLogs = [];
-const EXTENSION_VERSION = '3.2.20';
+const EXTENSION_VERSION = '3.2.21';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -516,16 +516,19 @@ function setupDebugHooks() {
             if (mapResizeState) endMapResize();
         }, { signal: debugHookController.signal });
     }
-    window.visualViewport?.addEventListener?.('resize', handleMapViewportResize, { signal: debugHookController.signal });
+    (window.visualViewport || window).addEventListener('resize', handleMapViewportResize, { signal: debugHookController.signal });
 }
 
 function handleMapViewportResize() {
     if (mapResizeState || !isMapOverlayVisible()) return;
     const canvas = document.getElementById('mma-map-canvas');
-    if (canvas?.dataset.mmaUserResized !== 'true') return;
-    const rect = canvas.getBoundingClientRect();
-    const max = Math.max(240, Math.round(getViewportHeight() - rect.top - 18));
-    if (rect.height > max) applyMapCanvasHeight(canvas, max, max, rememberMapCanvasBaseHeight(canvas, rect));
+    if (!canvas) return;
+    if (canvas.dataset.mmaUserResized === 'true') {
+        const rect = canvas.getBoundingClientRect();
+        const max = Math.max(240, Math.round(getViewportHeight() - rect.top - 18));
+        if (rect.height > max) applyMapCanvasHeight(canvas, max, max, rememberMapCanvasBaseHeight(canvas, rect));
+    }
+    queueMapMarkerLayout(canvas);
 }
 
 function setupOverlayDebugObserver() {
@@ -1016,6 +1019,8 @@ function applyFontScale() {
     const value = String(px / 13);
     root?.style.setProperty('--mma-font-scale', value);
     windowEl?.style.setProperty('--mma-font-scale', value);
+    const canvas = windowEl?.querySelector('#mma-map-canvas');
+    if (canvas && isMapOverlayVisible()) queueMapMarkerLayout(canvas, true);
 }
 
 
@@ -5103,8 +5108,10 @@ function refreshTrackedRoute(memoryArg = null) {
     const memory = memoryArg || ensureMemory();
     const map = memory.map;
     if (!isValidMapData(map)) return;
-    const positions = getNodePositions(map.locations.length);
+    const positions = mapMarkerPositions.get(canvas) || getNodePositions(map.locations.length);
+    const previousLegend = canvas.querySelector('.mma-tracked-route-legend');
     drawTrackedRoute(canvas, map, positions, memory);
+    if (canvas.querySelector('.mma-tracked-route-legend') !== previousLegend) queueMapMarkerLayout(canvas, true);
     if (!clear) {
         const button = document.createElement('button');
         button.dataset.action = 'clear-route';
@@ -6478,19 +6485,23 @@ async function handleFootstepClick(footstepId) {
     const revision = memory.mapRevision;
     const panel = document.getElementById('mma-side-panel')?.firstElementChild;
     const current = () => lifecycleEnabled && getExistingMemory() === memory && memory.map === map && memory.mapRevision === revision && isMapOverlayVisible() && document.getElementById('mma-side-panel')?.firstElementChild === panel;
+    const revealProfile = profile => {
+        if (profile && current()) {
+            renderFootstepPanel(footstepId);
+            revealMapDetail();
+        }
+    };
     const footstep = map?.footsteps?.find(fp => fp.id === footstepId);
     if (!footstep) return;
     if (memory.footstepProfiles?.[footstepId] && isFootstepProfileCurrent(memory.footstepProfiles[footstepId], footstep, memory.map)) {
-        const profile = await getOrGenerateFootstepProfile(footstepId);
-        if (profile && current()) renderFootstepPanel(footstepId);
+        revealProfile(await getOrGenerateFootstepProfile(footstepId));
         return;
     }
     const label = footstep.visibleName === false ? '???' : footstep.label;
     const hint = getFootstepActivationHint(footstep);
     const confirmMessage = mapUiFormat('footstep', label) + (hint ? mapUiFormat('signal', hint) : '');
     if (!await askMapConfirmation(confirmMessage) || !current()) return;
-    const profile = await getOrGenerateFootstepProfile(footstepId);
-    if (profile && current()) renderFootstepPanel(footstepId);
+    revealProfile(await getOrGenerateFootstepProfile(footstepId));
 }
 
 
@@ -6936,6 +6947,7 @@ function endMapResize(event) {
     });
     canvas?.classList.remove('mma-map-resizing');
     mapResizeState = null;
+    if (canvas && isMapOverlayVisible()) queueMapMarkerLayout(canvas);
 }
 
 function wireMapResizeHandle(root = document) {
@@ -6953,7 +6965,7 @@ function createRoot() {
     root.innerHTML = `
         <div id="mma-overlay" class="mma-hidden" aria-hidden="true">
             <div id="mma-window" role="dialog" aria-label="Map / S.H.I.E.L.D. Field Locator / Around">
-                <div id="mma-busy" class="mma-hidden"><span class="mma-spinner"></span><span id="mma-busy-text">지도 확인 중...</span></div>
+                <div id="mma-busy" class="mma-hidden" role="status"><span class="mma-spinner" aria-hidden="true"></span><span id="mma-busy-text">지도 확인 중...</span></div>
                 <div id="mma-content"></div>
             </div>
         </div>
@@ -6993,8 +7005,15 @@ async function openMap() {
         applyFontScale();
         applyThemeClass();
         const overlay = document.getElementById('mma-overlay');
+        const wasClosed = overlay?.classList.contains('mma-hidden');
         overlay?.classList.remove('mma-hidden');
         overlay?.setAttribute('aria-hidden', 'false');
+        if (wasClosed) {
+            const dialog = document.getElementById('mma-window');
+            if (dialog) dialog.scrollTop = 0;
+            const content = document.getElementById('mma-content');
+            if (content) content.scrollTop = 0;
+        }
         if (notebookStorageInit || !notebookFilesReady) {
             setBusy(true, '공용 수첩 저장소 확인 중...');
             try { await ensureNotebookStorage(); }
@@ -7023,7 +7042,7 @@ function closeMap(reason = 'manual') {
     // background and will be saved for the user to open after it completes.
     if (mapOpenRequest) setBusy(false);
     mapOpenRequest = null;
-    window.visualViewport?.removeEventListener?.('resize', handleMapViewportResize);
+    (window.visualViewport || window).removeEventListener('resize', handleMapViewportResize);
     activeMapConfirmation?.();
     if (mapResizeState) endMapResize();
     const overlay = document.getElementById('mma-overlay');
@@ -7188,7 +7207,7 @@ function renderMapView() {
         <section class="mma-map-screen">
             <header class="mma-toolbar">
                 <div>
-                    <div class="mma-brand small">${theme.key === 'around' ? '' : mapControlIcon(theme.key === 'modern' ? 'satellite-dish' : 'map', '⌖')}${escapeHtml(theme.shortLabel)}</div>
+                    <div class="mma-brand small">${mapControlIcon({ around: 'location-dot', modern: 'satellite-dish', marauder: 'map' }[theme.key], '⌖')}${escapeHtml(theme.shortLabel)}</div>
                     <div class="mma-region"><span class="mma-region-name">${escapeHtml(map.regionName)}</span><span class="mma-region-time">${escapeHtml(map.timeHint || '')}</span>${lastChecked}</div>
                 </div>
                 <div class="mma-top-right">
@@ -7217,6 +7236,7 @@ function renderMapView() {
                         <button type="button" data-action="toggle-people" aria-pressed="${showMapPeople}"><span>인물</span> <span data-count></span></button>
                         <button type="button" data-action="toggle-discoveries" aria-pressed="${showMapDiscoveries}"><span>발견</span> <span data-count></span></button>
                         <button type="button" data-action="all-quests" aria-pressed="false"><span>퀘스트</span> <span data-count></span></button>
+                        <button type="button" data-action="map-marker-list" hidden>표식 목록</button>
                         <button type="button" class="mma-filter-home" data-action="current-location" aria-label="현재 위치로 돌아가기" title="현재 위치로 돌아가기" ${map.currentLocationId ? '' : 'disabled'}>${mapControlIcon('location-crosshairs', '⌖')} <span>현재 위치</span></button>
                     </nav>
                 </div>
@@ -7255,24 +7275,34 @@ async function handleMapViewClick(event) {
         case 'clear-route': return clearTrackedRoute();
         case 'recommend':
             syncQuestViewButton(false);
-            return renderRecommendationPanel();
+            renderRecommendationPanel();
+            return revealMapDetail();
         case 'notebook':
             syncQuestViewButton(false);
-            return renderNotebookPanel();
+            renderNotebookPanel();
+            return revealMapDetail();
         case 'memory':
             syncQuestViewButton(false);
-            return renderMemoryPanel();
+            renderMemoryPanel();
+            return revealMapDetail();
         case 'discover': return requestDiscoveryGeneration();
         case 'toggle-people':
             showMapPeople = !showMapPeople;
             canvas.classList.toggle('mma-hide-people', !showMapPeople);
             button.setAttribute('aria-pressed', String(showMapPeople));
+            syncMapMarkerListButton(canvas);
             return;
         case 'toggle-discoveries':
             showMapDiscoveries = !showMapDiscoveries;
             canvas.classList.toggle('mma-hide-discoveries', !showMapDiscoveries);
             button.setAttribute('aria-pressed', String(showMapDiscoveries));
+            syncMapMarkerListButton(canvas);
             return;
+        case 'map-marker-list':
+            return renderMapMarkerList(button.dataset.markerKind, button.dataset.locationId, Number(button.dataset.page) || 0);
+        case 'map-marker-discovery':
+            renderDiscoveryPanel(button.dataset.discoveryId);
+            return revealMapDetail();
         case 'current-location': {
             const memory = ensureMemory();
             const current = memory.map?.currentLocationId;
@@ -7283,11 +7313,7 @@ async function handleMapViewClick(event) {
             const memory = ensureMemory();
             if (button.getAttribute('aria-pressed') === 'true') return renderLocationPanel(memory.selectedLocationId, memory);
             renderAllQuests(memory);
-            const panel = root.querySelector('#mma-side-panel');
-            if (panel && panel.getBoundingClientRect().top >= window.innerHeight - 48) {
-                panel.scrollIntoView({ block: 'nearest' });
-            }
-            return;
+            return revealMapDetail();
         }
         case 'quest-location':
             selectLocation(button.dataset.locationId);
@@ -7300,12 +7326,27 @@ async function handleMapViewClick(event) {
     if (canvas?.contains(button)) {
         if (button.matches('.mma-node')) return selectLocation(button.dataset.id);
         if (button.matches('.mma-footstep')) return handleFootstepClick(button.dataset.footstepId);
-        if (button.matches('.mma-discovery-marker')) return renderDiscoveryPanel(button.dataset.discoveryId);
+        if (button.matches('.mma-discovery-marker')) {
+            renderDiscoveryPanel(button.dataset.discoveryId);
+            return revealMapDetail();
+        }
     }
 
     const directQuest = button.closest('[data-mma-direct-quests]');
     if (directQuest && button.dataset.eventAction) {
         return handleManageAction(button.dataset.type, button.dataset.id, button.dataset.eventAction, directQuest);
+    }
+}
+
+function revealMapDetail() {
+    const header = document.querySelector('#mma-side-panel .mma-place-header');
+    const dialog = header?.closest('#mma-window');
+    if (!dialog) return;
+    const heading = header.getBoundingClientRect();
+    const frame = dialog.getBoundingClientRect();
+    const viewportBottom = window.visualViewport?.height ?? window.innerHeight;
+    if (heading.top < frame.top || heading.bottom > Math.min(frame.bottom, viewportBottom)) {
+        header.scrollIntoView({ block: 'start' });
     }
 }
 
@@ -7322,7 +7363,13 @@ function syncMapHeader(memory) {
     ]) {
         const label = content.querySelector(selector);
         const text = String(value || '');
-        if (label && label.textContent !== text) label.textContent = text;
+        if (label && label.textContent !== text) {
+            label.textContent = text;
+            if (selector === '.mma-map-caption') {
+                const canvas = label.closest('#mma-map-canvas');
+                if (canvas) queueMapMarkerLayout(canvas, true);
+            }
+        }
     }
     const lastChecked = content.querySelector('.mma-last-checked');
     if (!lastChecked) return;
@@ -7359,7 +7406,128 @@ function syncQuestViewButton(active) {
 }
 
 const mapCanvasLayoutKeys = new WeakMap();
-const pendingMapCanvasBaseMeasurements = new WeakSet();
+const mapMarkerPositions = new WeakMap();
+const mapMarkerSizes = new WeakMap();
+const mapMarkerListKinds = new WeakMap();
+const pendingMapMarkerLayouts = new WeakMap();
+const mapIndividualMarkerLimit = 24;
+const mapMarkerPageSize = 16;
+
+function syncMapMarkerListButton(canvas) {
+    const button = canvas.closest('.mma-map-column')?.querySelector('.mma-map-filters > [data-action="map-marker-list"]');
+    if (!button) return;
+    const kinds = mapMarkerListKinds.get(canvas);
+    button.hidden = !(showMapPeople && kinds?.has('people') || showMapDiscoveries && kinds?.has('discoveries'));
+}
+
+function queueMapMarkerLayout(canvas, force = false) {
+    if (!canvas.isConnected) return;
+    const pending = pendingMapMarkerLayouts.get(canvas);
+    if (pending) {
+        pending.force ||= force;
+        return;
+    }
+    const job = { force };
+    pendingMapMarkerLayouts.set(canvas, job);
+    requestAnimationFrame(() => {
+        pendingMapMarkerLayouts.delete(canvas);
+        if (!canvas.isConnected || !isMapOverlayVisible() || mapResizeState) return;
+        const needsPosition = canvas.hasAttribute('data-mma-markers-pending');
+        canvas.removeAttribute('data-mma-markers-pending');
+        layoutMapMarkerElements(canvas, job.force || needsPosition);
+    });
+}
+
+function layoutMapMarkerElements(canvas, force) {
+    // One read batch per content or viewport change, never on pointermove.
+    const rect = canvas.getBoundingClientRect();
+    const { width, height } = rect;
+    if (!width || !height) return;
+    if (canvas.dataset.mmaUserResized !== 'true') canvas.dataset.mmaResizeBaseHeight = String(Math.round(height));
+    const previousSize = mapMarkerSizes.get(canvas);
+    if (!force && previousSize?.width === width && previousSize.height === height) return;
+    mapMarkerSizes.set(canvas, { width, height });
+
+    const measureFiltered = !showMapPeople || !showMapDiscoveries;
+    if (measureFiltered) canvas.classList.add('mma-map-measure-markers');
+    const measureMarker = node => {
+        const box = node.getBoundingClientRect();
+        return { node, halfWidth: box.width / 2 + 4, halfHeight: box.height / 2 + 4 };
+    };
+    const places = [...canvas.querySelectorAll('.mma-node')].map(measureMarker);
+    const markers = [...canvas.querySelectorAll('.mma-footstep, .mma-discovery-marker, .mma-marker-group')].map(measureMarker);
+    const controls = [...canvas.querySelectorAll('.mma-map-caption, .mma-map-discovery-trigger, .mma-map-home, #mma-map-resize-handle, .mma-map-legend, .mma-tracked-route-legend')]
+        .map(node => node.getBoundingClientRect())
+        .filter(box => box.width && box.height)
+        .map(box => ({
+            x: box.left - rect.left + box.width / 2,
+            y: box.top - rect.top + box.height / 2,
+            halfWidth: box.width / 2 + 4,
+            halfHeight: box.height / 2 + 4,
+        }));
+    if (measureFiltered) canvas.classList.remove('mma-map-measure-markers');
+
+    const bounds = { left: 4, right: width - 4, top: 4, bottom: height - 4 };
+    const preferred = getNodePositions(places.length);
+    const candidates = getMapMarkerCandidates(width, height);
+    const occupied = [...controls];
+    const positions = [];
+    for (const [i, place] of places.entries()) {
+        const anchor = preferred[i] || { x: 50, y: 50 };
+        const target = getFootstepPosition({ x: anchor.x * width / 100, y: anchor.y * height / 100 }, place, occupied, candidates, bounds);
+        if (!target) break;
+        positions.push(target);
+        occupied.push({ ...target, halfWidth: place.halfWidth, halfHeight: place.halfHeight });
+    }
+    if (positions.length !== places.length) {
+        // Dense boards reserve height for all rows. If the organic arrangement
+        // cannot fit, use the reserved space between the tool and legend bands.
+        const columns = Math.min(places.length, places.length >= 5 ? 3 : 2);
+        const rows = Math.ceil(places.length / columns);
+        const top = Math.max(34, ...controls.filter(b => b.y < height / 2).map(b => b.y + b.halfHeight));
+        const bottom = Math.min(height - 35, ...controls.filter(b => b.y >= height / 2).map(b => b.y - b.halfHeight));
+        const rowHeight = Math.max(1, bottom - top) / rows;
+        occupied.length = controls.length;
+        places.forEach((place, i) => {
+            const target = { x: (i % columns + .5) * width / columns, y: top + (Math.floor(i / columns) + .5) * rowHeight };
+            positions[i] = target;
+            occupied.push({ ...target, halfWidth: place.halfWidth, halfHeight: place.halfHeight });
+        });
+    }
+    const anchors = new Map();
+    const toPercent = ({ x, y }) => ({ x: x / width * 100, y: y / height * 100 });
+    const setPosition = (node, target) => {
+        const { x, y } = toPercent(target);
+        node.style.left = `${x}%`;
+        node.style.top = `${y}%`;
+    };
+    places.forEach(({ node }, i) => {
+        anchors.set(node.dataset.id, positions[i]);
+        setPosition(node, positions[i]);
+    });
+    mapMarkerPositions.set(canvas, positions.map(toPercent));
+
+    const listKinds = new Set();
+    for (const marker of markers) {
+        const { node, halfWidth, halfHeight } = marker;
+        const anchor = anchors.get(node.dataset.locationId);
+        if (!anchor) continue;
+        const target = getFootstepPosition(anchor, marker, occupied, candidates, bounds);
+        if (node.classList.contains('mma-marker-group') || !target) listKinds.add(node.dataset.markerKind);
+        node.classList.toggle('mma-marker-unplaced', !target);
+        if (!target) {
+            node.tabIndex = -1;
+            continue;
+        }
+        node.removeAttribute('tabindex');
+        occupied.push({ ...target, halfWidth, halfHeight });
+        setPosition(node, target);
+    }
+    mapMarkerListKinds.set(canvas, listKinds);
+    syncMapMarkerListButton(canvas);
+    const memory = visibleTrackedRouteKey ? getExistingMemory() : null;
+    if (memory?.map) drawTrackedRoute(canvas, memory.map, mapMarkerPositions.get(canvas), memory);
+}
 
 function getMapCanvasLayoutKey(memory) {
     const map = memory.map;
@@ -7401,13 +7569,17 @@ function refreshMapCanvasMarkers(memory) {
     const map = memory.map;
     const locations = new Map(map.locations.map(location => [String(location.id), location]));
     const counts = getMapQuestCounts(map);
+    let geometryChanged = false;
     for (const node of canvas.querySelectorAll('.mma-node')) {
         const location = locations.get(node.dataset.id);
         if (!location) continue;
         const count = counts.get(location.id) || 0;
         const current = location.id === map.currentLocationId;
         const selected = location.id === memory.selectedLocationId;
-        if (node.classList.contains('current-location') !== current) node.classList.toggle('current-location', current);
+        if (node.classList.contains('current-location') !== current) {
+            node.classList.toggle('current-location', current);
+            geometryChanged = true;
+        }
         if (node.classList.contains('selected') !== selected) node.classList.toggle('selected', selected);
         if (current && node.getAttribute('aria-current') !== 'location') node.setAttribute('aria-current', 'location');
         else if (!current && node.hasAttribute('aria-current')) node.removeAttribute('aria-current');
@@ -7417,7 +7589,10 @@ function refreshMapCanvasMarkers(memory) {
         const icon = node.querySelector('b');
         const name = node.querySelector('.mma-node-label');
         if (icon && icon.textContent !== (location.icon || '📍')) icon.textContent = location.icon || '📍';
-        if (name && name.textContent !== location.name) name.textContent = location.name;
+        if (name && name.textContent !== location.name) {
+            name.textContent = location.name;
+            geometryChanged = true;
+        }
         const badge = node.querySelector('.mma-event-badge');
         if (!count) badge?.remove();
         else if (!badge) node.insertAdjacentHTML('beforeend', eventBadgeForLocation(location.id, map, count));
@@ -7431,7 +7606,10 @@ function refreshMapCanvasMarkers(memory) {
         const title = `${label} — ${fp.status || ''}`;
         if (node.title !== title) node.title = title;
         const name = node.querySelector('em');
-        if (name && name.textContent !== label) name.textContent = label;
+        if (name && name.textContent !== label) {
+            name.textContent = label;
+            geometryChanged = true;
+        }
     }
     const discoveries = new Map((memory.discoveries || []).map(item => [String(item.id), item]));
     for (const node of canvas.querySelectorAll('.mma-discovery-marker')) {
@@ -7446,37 +7624,32 @@ function refreshMapCanvasMarkers(memory) {
     }
     syncMapDisplayCounts(memory);
     if (visibleTrackedRouteKey) refreshTrackedRoute(memory);
+    if (geometryChanged) queueMapMarkerLayout(canvas, true);
 }
 
 function renderCanvas(memoryArg = null) {
     if (!isMapOverlayVisible()) return;
     const canvas = document.getElementById('mma-map-canvas');
     if (!canvas) return;
-    // renderMapView already owns the current hydrated memory. Re-running
-    // ensureMemory for every nested canvas render repeats normalization work.
     const memory = memoryArg || ensureMemory();
     const map = memory.map;
     const locations = map?.locations || [];
-    const locationIndices = new Map();
-    locations.forEach((location, index) => {
-        if (!locationIndices.has(location.id)) locationIndices.set(location.id, index);
-    });
+    const locationNames = new Map(locations.map(loc => [String(loc.id), loc.name]));
     const questCounts = getMapQuestCounts(map);
-    let handle = canvas.querySelector('#mma-map-resize-handle');
-    if (!handle) {
+    if (!canvas.querySelector('#mma-map-resize-handle')) {
         canvas.insertAdjacentHTML('beforeend', '<button id="mma-map-resize-handle" type="button" aria-label="지도판 세로 크기 조절" title="위아래로 드래그해 지도판 크기를 조절합니다."></button>');
-        handle = canvas.querySelector('#mma-map-resize-handle');
     }
-    for (const child of canvas.querySelectorAll('.mma-node, .mma-footstep, .mma-discovery-marker, .mma-map-discovery-trigger, .mma-tracked-route-layer, .mma-tracked-route-legend')) child.remove();
+    canvas.querySelectorAll('.mma-node, .mma-footstep, .mma-discovery-marker, .mma-marker-group, .mma-map-discovery-trigger, .mma-tracked-route-layer, .mma-tracked-route-legend').forEach(node => node.remove());
     trackedRouteRenderKeys.delete(canvas);
     wireMapResizeHandle(canvas);
-    if (!Number(canvas.dataset.mmaResizeBaseHeight) && !pendingMapCanvasBaseMeasurements.has(canvas)) {
-        pendingMapCanvasBaseMeasurements.add(canvas);
-        requestAnimationFrame(() => {
-            pendingMapCanvasBaseMeasurements.delete(canvas);
-            if (isMapOverlayVisible() && canvas.isConnected && !Number(canvas.dataset.mmaResizeBaseHeight)) rememberMapCanvasBaseHeight(canvas);
-        });
-    }
+    const footsteps = (map?.footsteps || []).filter(isRenderableMapFootstep);
+    const discoveries = memory.discoveries || [];
+    const columns = locations.length >= 5 ? 3 : 2;
+    canvas.style.setProperty('--mma-marker-columns', columns);
+    canvas.style.setProperty('--mma-marker-rows', Math.max(1, Math.ceil(locations.length / columns)));
+    canvas.toggleAttribute('data-mma-dense-markers', locations.length >= 9 && footsteps.length + discoveries.length >= 8);
+    canvas.dataset.mmaMarkersPending = '';
+    const fragment = document.createDocumentFragment();
 
     const discoveryUi = getDiscoveryUiConfig();
     const discoverButton = document.createElement('button');
@@ -7509,59 +7682,96 @@ function renderCanvas(memoryArg = null) {
         node.innerHTML = `<b aria-hidden="true">${escapeHtml(loc.icon || '📍')}</b><span class="mma-node-label">${escapeHtml(loc.name)}</span><small class="mma-current-label" aria-hidden="true">현재 위치</small>${eventBadgeForLocation(loc.id, map, locationQuestCount)}`;
         node.style.left = `${pos.x}%`;
         node.style.top = `${pos.y}%`;
-        canvas.appendChild(node);
+        fragment.appendChild(node);
     });
 
-    const occupiedPoints = locations.map((loc, index) => {
-        const pos = positions[index] || { x: 50, y: 50 };
-        return { x: pos.x, y: pos.y, r: 13, halfWidth: 14, halfHeight: 10 };
-    });
-    occupiedPoints.push({ x: 95, y: 7, r: 10.5 });
-    occupiedPoints.push({ x: 89, y: 94, r: 10 });
-    const footstepCountByLocation = {};
-
-    (map?.footsteps || []).filter(isRenderableMapFootstep).forEach((fp, index) => {
-        const locIndex = locationIndices.get(fp.locationId);
-        if (locIndex === undefined) return;
-        const pos = positions[locIndex] || { x: 50, y: 50 };
-        const localIndex = footstepCountByLocation[fp.locationId] || 0;
-        footstepCountByLocation[fp.locationId] = localIndex + 1;
-        const footPos = getFootstepPosition(pos, localIndex, index, occupiedPoints);
-        occupiedPoints.push({ x: footPos.x, y: footPos.y, r: 8, halfWidth: 11, halfHeight: 5 });
-        const foot = document.createElement('button');
-        foot.type = 'button';
-        foot.className = 'mma-footstep';
-        foot.style.left = `${footPos.x}%`;
-        foot.style.top = `${footPos.y}%`;
-        foot.title = `${fp.visibleName ? fp.label : '???'} — ${fp.status || ''}`;
-        foot.dataset.footstepId = fp.id;
-        foot.dataset.locationId = fp.locationId;
-        foot.innerHTML = `<span class="mma-person-mark" aria-hidden="true"></span><em>${escapeHtml(fp.visibleName ? fp.label : '???')}</em>`;
-        canvas.appendChild(foot);
-    });
-
-    const discoveryCountByLocation = {};
-    (memory.discoveries || []).forEach((item, index) => {
-        const locIndex = locationIndices.get(item.locationId);
-        if (locIndex === undefined) return;
-        const anchor = positions[locIndex] || { x: 50, y: 50 };
-        const localIndex = discoveryCountByLocation[item.locationId] || 0;
-        discoveryCountByLocation[item.locationId] = localIndex + 1;
-        const markerPos = getFootstepPosition(anchor, localIndex + 5, index + 19, occupiedPoints);
-        occupiedPoints.push({ x: markerPos.x, y: markerPos.y, r: 8, halfWidth: 6, halfHeight: 5 });
-        const marker = document.createElement('button');
-        marker.type = 'button';
-        marker.className = 'mma-discovery-marker';
-        marker.style.left = `${markerPos.x}%`;
-        marker.style.top = `${markerPos.y}%`;
-        marker.dataset.discoveryId = item.id;
-        marker.title = item.title;
-        marker.setAttribute('aria-label', `${item.title} — ${item.locationName}`);
-        marker.innerHTML = `<span aria-hidden="true">${escapeHtml(String(item.emoji || '').trim() || getDiscoveryCategoryIcon(item.category))}</span>`;
-        canvas.appendChild(marker);
-    });
+    const grouped = footsteps.length + discoveries.length > mapIndividualMarkerLimit;
+    const records = [['people', footsteps], ['discoveries', discoveries]];
+    for (const [kind, list] of records) {
+        if (grouped) {
+            const counts = new Map();
+            for (const item of list) {
+                const locationId = String(item.locationId);
+                if (locationNames.has(locationId)) counts.set(locationId, (counts.get(locationId) || 0) + 1);
+            }
+            for (const [locationId, count] of counts) {
+                const button = document.createElement('button');
+                const label = kind === 'people' ? '인물' : '발견';
+                button.type = 'button';
+                button.className = 'mma-marker-group';
+                button.dataset.action = 'map-marker-list';
+                button.dataset.markerKind = kind;
+                button.dataset.locationId = locationId;
+                const location = locationNames.get(locationId);
+                const markerLabel = `${location} — ${localizeMapUiText(label)} ${mapUiFormat('count', count)}`;
+                button.title = markerLabel;
+                button.setAttribute('aria-label', markerLabel);
+                button.setAttribute('data-mma-no-translate', '');
+                button.innerHTML = `${mapControlIcon(kind === 'people' ? 'users' : 'magnifying-glass', kind === 'people' ? '•' : '✦')} <span>${count}</span>`;
+                fragment.appendChild(button);
+            }
+            continue;
+        }
+        for (const item of list) {
+            if (!locationNames.has(String(item.locationId))) continue;
+            const marker = document.createElement('button');
+            marker.type = 'button';
+            marker.dataset.locationId = item.locationId;
+            marker.dataset.markerKind = kind;
+            if (kind === 'people') {
+                marker.className = 'mma-footstep';
+                const label = item.visibleName ? item.label : '???';
+                marker.title = `${label} — ${item.status || ''}`;
+                marker.dataset.footstepId = item.id;
+                marker.innerHTML = `<span class="mma-person-mark" aria-hidden="true"></span><em>${escapeHtml(label)}</em>`;
+            } else {
+                marker.className = 'mma-discovery-marker';
+                marker.dataset.discoveryId = item.id;
+                marker.title = item.title;
+                marker.setAttribute('aria-label', `${item.title} — ${item.locationName}`);
+                marker.innerHTML = `<span aria-hidden="true">${escapeHtml(String(item.emoji || '').trim() || getDiscoveryCategoryIcon(item.category))}</span>`;
+            }
+            fragment.appendChild(marker);
+        }
+    }
+    canvas.appendChild(fragment);
     mapCanvasLayoutKeys.set(canvas, getMapCanvasLayoutKey(memory));
     syncMapDisplayCounts(memory);
+    queueMapMarkerLayout(canvas, true);
+}
+
+function renderMapMarkerList(kind = '', locationId = '', page = 0) {
+    const panel = document.getElementById('mma-side-panel');
+    if (!panel) return;
+    const memory = ensureMemory();
+    if (!memory.map) return;
+    const list = [];
+    const append = (items, type) => {
+        if (kind && kind !== type) return;
+        for (const item of items) if (!locationId || String(item.locationId) === locationId) list.push({ item, type });
+    };
+    if (showMapPeople) append((memory.map.footsteps || []).filter(isRenderableMapFootstep), 'people');
+    if (showMapDiscoveries) append(memory.discoveries || [], 'discoveries');
+    const lastPage = Math.max(0, Math.ceil(list.length / mapMarkerPageSize) - 1);
+    page = Math.max(0, Math.min(page, lastPage));
+    const location = memory.map.locations.find(loc => String(loc.id) === locationId);
+    const locationNames = new Map(memory.map.locations.map(loc => [String(loc.id), loc.name]));
+    const pager = (increment, label) => `<button type="button" data-action="map-marker-list" data-marker-kind="${escapeHtml(kind)}" data-location-id="${escapeHtml(locationId)}" data-page="${page + increment}" ${increment < 0 ? (page ? '' : 'disabled') : (page < lastPage ? '' : 'disabled')}>${label}</button>`;
+    panel.innerHTML = `
+        <section class="mma-marker-list">
+            <header class="mma-place-header">
+                <div><strong>표식 목록</strong>${location ? `<small data-mma-no-translate>${escapeHtml(location.name)}</small>` : ''}</div>
+                <button type="button" data-action="quest-back" title="위치 카드로 돌아가기" aria-label="위치 카드로 돌아가기">${mapControlIcon('reply', '↩')}</button>
+            </header>
+            ${list.length ? `<ul>${list.slice(page * mapMarkerPageSize, (page + 1) * mapMarkerPageSize).map(({ item, type }) => `
+                <li><button type="button" ${type === 'people' ? `data-action="inspect-person" data-footstep-id="${escapeHtml(item.id)}"` : `data-action="map-marker-discovery" data-discovery-id="${escapeHtml(item.id)}"`}>
+                    <span data-mma-no-translate>${escapeHtml(type === 'people' ? (item.visibleName ? item.label : '???') : `${item.emoji || ''} ${item.title}`.trim())}</span>
+                    <small data-mma-no-translate>${escapeHtml(locationNames.get(String(item.locationId)) || item.locationName || '')}</small>
+                </button></li>`).join('')}</ul>` : '<p class="mma-empty">표시할 표식이 없습니다.</p>'}
+            ${lastPage ? `<nav class="mma-marker-pages">${pager(-1, '이전')}<span>${page + 1} / ${lastPage + 1}</span>${pager(1, '다음')}</nav>` : ''}
+        </section>`;
+    syncQuestViewButton(false);
+    revealMapDetail();
 }
 
 function renderDiscoveryListPanel() {
@@ -7659,8 +7869,12 @@ async function dismissDiscovery(discoveryId) {
     if (!isMapOverlayVisible() || getExistingMemory() !== memory) return;
     if (wasLast && canvas?.isConnected && mapCanvasLayoutKeys.get(canvas) === layoutBefore
         && getMapCanvasLayoutKey(memory) === layoutAfter) {
-        canvas.querySelector(`.mma-discovery-marker[data-discovery-id="${CSS.escape(String(discoveryId))}"]`)?.remove();
-        mapCanvasLayoutKeys.set(canvas, layoutAfter);
+        const marker = canvas.querySelector(`.mma-discovery-marker[data-discovery-id="${CSS.escape(String(discoveryId))}"]`);
+        if (marker) {
+            if (marker.classList.contains('mma-marker-unplaced')) queueMapMarkerLayout(canvas, true);
+            marker.remove();
+            mapCanvasLayoutKeys.set(canvas, layoutAfter);
+        }
     }
     // Earlier removals may change later collision positions.
     refreshMapCanvasMarkers(memory);
@@ -7695,51 +7909,49 @@ function clampPositionValue(value, min, max) {
     return Math.max(min, Math.min(max, value));
 }
 
-function hasFootstepCollision(x, y, occupiedPoints, minDistance = 10.5) {
+function hasFootstepCollision(x, y, occupiedPoints, minDistance = 10.5, halfWidth = 0, halfHeight = 0) {
     return occupiedPoints.some(point => {
-        const required = Math.max(minDistance, point.r || 0);
         const dx = x - point.x;
         const dy = y - point.y;
-        // Labels occupy rectangular space beyond the pin, especially on narrow maps.
-        if (Math.abs(dx) < point.halfWidth && Math.abs(dy) < point.halfHeight) return true;
+        if (Math.abs(dx) < halfWidth + (point.halfWidth || 0)
+            && Math.abs(dy) < halfHeight + (point.halfHeight || 0)) return true;
+        const required = Math.max(minDistance, point.r || 0);
         return dx * dx + dy * dy < required * required;
     });
 }
 
-function getFootstepPosition(anchor, localIndex, globalIndex, occupiedPoints) {
-    const angleSeeds = [225, 315, 150, 30, 265, 95, 195, 345, 120, 60, 285, 15];
-    const centerCandidates = [
-        { x: 50, y: 50 },
-        { x: 42, y: 55 },
-        { x: 58, y: 55 },
-        { x: 50, y: 64 },
-        { x: 36, y: 46 },
-        { x: 64, y: 46 },
-    ];
+function getFootstepPosition(anchor, size, occupiedPoints, candidates, bounds) {
+    const { halfWidth, halfHeight } = size;
+    const { left, right, top, bottom } = bounds;
+    if (left + halfWidth > right - halfWidth || top + halfHeight > bottom - halfHeight) return null;
+    const fits = (x, y) => x >= left + halfWidth && x <= right - halfWidth
+        && y >= top + halfHeight && y <= bottom - halfHeight
+        && !hasFootstepCollision(x, y, occupiedPoints, 0, halfWidth, halfHeight);
+    const x = clampPositionValue(anchor.x, left + halfWidth, right - halfWidth);
+    const y = clampPositionValue(anchor.y, top + halfHeight, bottom - halfHeight);
+    if (fits(x, y)) return { x, y };
 
-    for (let attempt = 0; attempt < 22; attempt++) {
-        const ring = Math.floor((localIndex + attempt) / angleSeeds.length);
-        const radius = 9 + (ring * 4) + ((globalIndex % 3) * 1.2);
-        const angle = (angleSeeds[(localIndex + attempt) % angleSeeds.length] + ((globalIndex * 11) % 29)) * (Math.PI / 180);
-        const x = clampPositionValue(anchor.x + (Math.cos(angle) * radius), 8, 92);
-        const y = clampPositionValue(anchor.y + (Math.sin(angle) * radius), 10, 90);
-        if (!hasFootstepCollision(x, y, occupiedPoints, 10.5)) return { x, y };
-    }
-
-    for (const candidate of centerCandidates) {
-        if (!hasFootstepCollision(candidate.x, candidate.y, occupiedPoints, 10.5)) return candidate;
-    }
-
-    for (let y = 13; y <= 88; y += 7.5) {
-        for (let x = 10; x <= 90; x += 7.5) {
-            if (!hasFootstepCollision(x, y, occupiedPoints, 9)) return { x, y };
+    let nearest = null;
+    let bestDistance = Infinity;
+    for (const candidate of candidates) {
+        const dx = candidate.x - x;
+        const dy = candidate.y - y;
+        const distance = dx * dx + dy * dy;
+        if (distance < bestDistance && fits(candidate.x, candidate.y)) {
+            bestDistance = distance;
+            nearest = candidate;
         }
     }
+    return nearest;
+}
 
-    return {
-        x: clampPositionValue(anchor.x + (((globalIndex % 5) - 2) * 3), 8, 92),
-        y: clampPositionValue(anchor.y + 12 + (((globalIndex % 4) - 1.5) * 3), 10, 90),
-    };
+function getMapMarkerCandidates(width, height) {
+    const step = Math.max(8, Math.round(Math.min(width, height) / 36));
+    const candidates = [];
+    for (let y = step; y < height; y += step) {
+        for (let x = step; x < width; x += step) candidates.push({ x, y });
+    }
+    return candidates;
 }
 
 function selectLocation(locationId, memoryArg = null) {
