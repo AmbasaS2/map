@@ -27,7 +27,7 @@ const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
 const DEBUG_LOG_LIMIT = 40;
 const memoryDebugLogs = [];
-const EXTENSION_VERSION = '3.2.24';
+const EXTENSION_VERSION = '3.2.25';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -7338,6 +7338,7 @@ function renderMapView() {
                     <div class="mma-brand small">${escapeHtml(theme.shortLabel)}${isBonbonTheme() ? '<span class="mma-bonbon-title-die" aria-hidden="true">🎲</span>' : ''}</div>
                     <div class="mma-region">${escapeHtml(map.regionName)} <span>${escapeHtml(map.timeHint || '')}</span>${lastChecked}</div>
                 </div>
+                <div class="mma-world-summary">${escapeHtml(map.worldSummary)}</div>
                 <div class="mma-top-right">
                     <button class="mma-managed-button mma-close-button" data-action="close" aria-label="${isBonbonTheme() ? '게임 상자 닫기' : '닫기'}" title="${isBonbonTheme() ? '게임 상자 닫기' : '닫기'}">${escapeHtml(theme.closeText)}</button>
                     <nav class="mma-toolbar-actions" aria-label="지도 버튼">
@@ -7351,7 +7352,6 @@ function renderMapView() {
                     </nav>
                 </div>
             </header>
-            <div class="mma-world-summary">${escapeHtml(map.worldSummary)}</div>
             <main class="mma-map-layout">
                 <div class="mma-map-column">
                     <div class="mma-map-canvas" id="mma-map-canvas"><button id="mma-map-resize-handle" type="button" aria-label="지도판 세로 크기 조절" title="위아래로 드래그해 지도판 크기를 조절합니다."></button></div>

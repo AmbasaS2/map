@@ -143,6 +143,13 @@ window.productionLayoutAudit = async (nextTheme, scale, dense) => {
     for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++){const a=rects[i],b=rects[j];if(Math.min(a.r.right,b.r.right)-Math.max(a.r.left,b.r.left)>1&&Math.min(a.r.bottom,b.r.bottom)-Math.max(a.r.top,b.r.top)>1)issues.push('overlap '+a.name+' / '+b.name);}
     const toolbar=q('.mma-toolbar-actions');
     const toolbarRect=toolbar.getBoundingClientRect();
+    const summaryRect=q('.mma-world-summary').getBoundingClientRect();
+    const regionRect=q('.mma-region').getBoundingClientRect();
+    if(summaryRect.top<regionRect.bottom-1)issues.push('summary above region');
+    if(toolbarRect.top<summaryRect.bottom-1)issues.push('toolbar above or overlapping summary');
+    if(toolbarRect.bottom>canvas.top+1)issues.push('toolbar overlaps board');
+    if(getComputedStyle(toolbar).justifyContent!=='flex-end')issues.push('toolbar not right-aligned');
+
     const toolbarButtons=[...toolbar.querySelectorAll('button')].filter(visible);
     if(innerWidth<=700) {
         if(getComputedStyle(toolbar).justifyContent!=='flex-end')issues.push('toolbar not right-aligned');
