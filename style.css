@@ -1150,14 +1150,22 @@ button.mma-footstep:focus-visible em {
    Slightly taller mobile parchment, placed just below the top toolbar. */
 @media (max-width: 880px) {
   #mma-overlay {
-    padding-top: calc(env(safe-area-inset-top) + 58px) !important;
-    padding-bottom: calc(env(safe-area-inset-bottom) + 4px) !important;
+    --mma-top-clearance: calc(env(safe-area-inset-top, 0px) + max(58px, calc(var(--topBarBlockSize, 46px) + 12px)));
+    --mma-bottom-clearance: calc(env(safe-area-inset-bottom, 0px) + 4px);
+    padding-top: var(--mma-top-clearance) !important;
+    padding-right: max(5px, env(safe-area-inset-right, 0px)) !important;
+    padding-bottom: var(--mma-bottom-clearance) !important;
+    padding-left: max(5px, env(safe-area-inset-left, 0px)) !important;
   }
 
   #mma-window {
-    width: calc(100vw - 10px) !important;
-    height: min(84dvh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 66px)) !important;
-    max-height: min(84dvh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 66px)) !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: min(84vh, calc(100vh - var(--mma-top-clearance) - var(--mma-bottom-clearance))) !important;
+    height: min(84dvh, calc(100dvh - var(--mma-top-clearance) - var(--mma-bottom-clearance))) !important;
+    max-height: 100% !important;
   }
 }
 
@@ -2793,13 +2801,14 @@ button.mma-footstep:focus-visible em {
   max-width: 100% !important;
   min-width: 0 !important;
   min-height: 28px !important;
+  height: auto !important;
   margin: 0 !important;
   padding: 5px 10px !important;
   line-height: 1.2 !important;
-  white-space: nowrap !important;
+  white-space: normal !important;
   writing-mode: horizontal-tb !important;
   word-break: keep-all !important;
-  overflow-wrap: normal !important;
+  overflow-wrap: anywhere !important;
 }
 
 #mma-settings-block .mma-settings-debug-field .mma-debug-settings-button {
@@ -4269,8 +4278,10 @@ button.mma-footstep:focus-visible em {
 
 #mma-window .mma-top-right .mma-toolbar-actions {
   display: flex !important;
-  flex-wrap: nowrap !important;
+  flex-wrap: wrap !important;
   justify-content: flex-end !important;
+  min-width: 0;
+  max-width: 100%;
   gap: 4px !important;
 }
 
@@ -4310,39 +4321,6 @@ button.mma-footstep:focus-visible em {
   white-space: nowrap !important;
 }
 
-@media (max-width: 700px) {
-  #mma-window .mma-top-right .mma-toolbar-actions {
-    width: auto !important;
-    gap: 3px !important;
-  }
-
-  #mma-window .mma-top-right .mma-toolbar-actions button {
-    width: 28px !important;
-    min-width: 28px !important;
-    height: 28px !important;
-    min-height: 28px !important;
-    font-size: var(--mma-body-font-size) !important;
-  }
-
-  #mma-window .mma-top-right > .mma-close-button {
-    height: 28px !important;
-    min-height: 28px !important;
-    font-size: var(--mma-body-font-size) !important;
-  }
-
-  #mma-window.mma-theme-modern .mma-top-right > .mma-close-button {
-    width: 28px !important;
-    min-width: 28px !important;
-  }
-
-  #mma-window.mma-theme-marauder .mma-top-right > .mma-close-button {
-    width: auto !important;
-    min-width: 0 !important;
-    padding-right: 9px !important;
-    padding-left: 9px !important;
-  }
-}
-
 /* Keep the extension settings drawer inside its host column. */
 #mma-settings-block {
   box-sizing: border-box !important;
@@ -4378,6 +4356,27 @@ button.mma-footstep:focus-visible em {
   min-width: 0 !important;
 }
 
+#mma-settings-block .mma-settings-field select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* WebKit can expose the native select text beyond the field's own bounds. */
+#mma-settings-block :is(.mma-settings-profile-field, .mma-settings-theme-field, .mma-settings-output-field) {
+  overflow: hidden;
+  overflow: clip;
+}
+
+#mma-settings-block .mma-settings-field select:focus-visible { outline-offset: -2px; }
+
+#mma-settings-block .mma-settings-note,
+#mma-settings-block .mma-settings-field button,
+#mma-settings-block .mma-debug-actions button {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
 #mma-settings-block #mma-font-scale.mma-font-scale-input {
   flex: 0 1 92px !important;
   width: 92px !important;
@@ -4396,19 +4395,6 @@ button.mma-footstep:focus-visible em {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
-
-@media (max-width: 700px) {
-
-  #mma-window.mma-theme-modern .mma-top-right .mma-toolbar-actions button,
-  #mma-window.mma-theme-modern .mma-top-right > .mma-close-button {
-    width: 28px !important;
-    min-width: 28px !important;
-    height: 28px !important;
-    min-height: 28px !important;
-    padding: 0 !important;
-  }
-}
-
 
 /* Recorded map locations; these lines are not verified streets or paths. */
 #mma-window .mma-tracked-route-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
@@ -4485,21 +4471,28 @@ button.mma-footstep:focus-visible em {
 
 /* In-app confirmations reuse the current map theme in the browser top layer. */
 .mma-map-confirm {
-    width: min(440px, calc(100vw - 24px));
-    max-height: calc(100dvh - 32px);
+    --mma-dialog-inline-gutter: calc(max(12px, env(safe-area-inset-left, 0px)) + max(12px, env(safe-area-inset-right, 0px)));
+    --mma-dialog-block-gutter: calc(max(16px, env(safe-area-inset-top, 0px)) + max(16px, env(safe-area-inset-bottom, 0px)));
+    width: min(440px, calc(100vw - var(--mma-dialog-inline-gutter)));
+    max-height: calc(100vh - var(--mma-dialog-block-gutter));
+    max-height: calc(100dvh - var(--mma-dialog-block-gutter));
+    inset: max(16px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
     margin: auto;
     padding: 0;
     border: 0;
     background: transparent;
     color: inherit;
     overflow: auto;
+    overscroll-behavior: contain;
 }
 .mma-map-confirm::backdrop { background: rgb(0 0 0 / 52%); }
 .mma-map-confirm > .mma-discovery-confirm {
     box-sizing: border-box;
     width: 100%;
     max-width: none;
+    min-width: 0;
 }
+.mma-map-confirm h3 { overflow-wrap: anywhere; }
 .mma-map-confirm p {
     margin: 10px 0 16px;
     white-space: pre-line;
@@ -4507,7 +4500,13 @@ button.mma-footstep:focus-visible em {
     line-height: 1.5;
 }
 .mma-map-confirm .mma-discovery-confirm-actions { flex-wrap: wrap; }
-#mma-window .mma-map-confirm .mma-discovery-confirm-actions button { min-height: 44px !important; }
+#mma-window .mma-map-confirm .mma-discovery-confirm-actions button {
+    height: auto !important;
+    min-height: 44px !important;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
 
 /* Shared map layout. The host overlay, safe areas and popup stacking are set above. */
 #mma-window {
@@ -4569,6 +4568,7 @@ button.mma-footstep:focus-visible em {
 #mma-window #mma-content { overscroll-behavior: contain; }
 #mma-window .mma-map-screen { padding: 18px 20px !important; gap: 11px; }
 #mma-window .mma-toolbar { margin-bottom: 0 !important; flex-wrap: wrap; }
+#mma-window .mma-map-screen > :is(.mma-toolbar, .mma-world-summary) { flex: 0 0 auto; min-width: 0; }
 #mma-window .mma-toolbar > div:first-child { min-width: 0; overflow-wrap: anywhere; }
 #mma-window .mma-toolbar .mma-brand.small {
   display: flex;
@@ -4597,9 +4597,10 @@ button.mma-footstep:focus-visible em {
   padding: 8px 0 !important;
   color: var(--map-ink);
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
-#mma-window .mma-top-right { gap: 5px; }
+#mma-window .mma-top-right { gap: 5px; min-width: 0; max-width: 100%; }
 #mma-window .mma-toolbar-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) :is(.mma-toolbar-actions, .mma-place-header) button,
 #mma-window .mma-map-canvas :is(.mma-map-home, .mma-map-discovery-trigger) {
@@ -4756,7 +4757,7 @@ button.mma-footstep:focus-visible em {
 #mma-window .mma-map-canvas .mma-node.current-location.selected > b { box-shadow: 0 0 0 2px var(--map-accent); }
 #mma-window .mma-map-canvas .mma-current-label { display: none; color: var(--map-current); font-size: 9px; line-height: 1.15; background: var(--map-canvas); border-radius: 4px; padding: 1px 3px; }
 #mma-window .mma-map-canvas .current-location .mma-current-label { display: block; }
-#mma-window.mma-theme-marauder .mma-map-canvas .mma-node > b { background: transparent; border-color: transparent; box-shadow: none; filter: sepia(.72); }
+#mma-window.mma-theme-marauder .mma-map-canvas button.mma-node > b { background: transparent; border-color: transparent; box-shadow: none; filter: sepia(.72); }
 #mma-window.mma-theme-marauder .mma-map-canvas button.mma-node > .mma-node-label {
   clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%);
   border-block: 1px solid #9c755772;
@@ -4972,7 +4973,74 @@ button.mma-footstep:focus-visible em {
 }
 #mma-window.mma-theme-around .mma-spell-button { background: var(--map-current); color: white; border-radius: 999px; font-size: 18px; min-height: 44px; padding: 11px 22px; }
 
-@media (min-width: 981px) and (min-height: 721px) {
+#mma-window #mma-busy { box-sizing: border-box; padding: 16px; overflow: auto; text-align: center; }
+#mma-window #mma-busy-text { max-width: 100%; overflow-wrap: anywhere; }
+#mma-window #mma-map-resize-handle:focus-visible { outline: 2px solid var(--map-accent); outline-offset: -2px; }
+
+@media (max-width: 700px), (max-height: 720px) {
+  #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-spell-screen {
+    display: flex;
+    flex-direction: column;
+    height: auto !important;
+    min-height: 100%;
+    padding: 14px !important;
+  }
+  #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-spell-screen .mma-spell-top {
+    position: static !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+  #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-spell-top > .mma-brand {
+    flex: 1 1 max-content;
+    min-width: 0;
+    max-width: 100% !important;
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+  #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-spell-screen .mma-spell-actions {
+    position: static !important;
+    flex-wrap: wrap;
+    margin-inline-start: auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-spell-screen .mma-spell-actions button {
+    width: auto !important;
+    height: auto !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    max-width: 100%;
+    white-space: normal;
+  }
+  #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-spell-screen .mma-parchment-center {
+    flex: 1 0 auto;
+    min-width: 0;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 18px 0 !important;
+  }
+  #mma-window .mma-spell-screen .mma-parchment-center > :is(.mma-spell-button, .mma-spell-hint, .mma-blank-note, .mma-tracker-warning, .mma-place-actions) {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100% !important;
+    overflow-wrap: anywhere;
+  }
+  #mma-window .mma-failure-screen .mma-place-actions button { min-height: 44px; white-space: normal; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #mma-window .mma-spinner { animation: none; }
+}
+
+@media (min-width: 1100px) and (min-height: 721px) and (hover: hover) and (pointer: fine) {
+  #mma-window .mma-toolbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
   #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-map-layout {
     grid-template-columns: minmax(0, 620px) minmax(320px, 1fr) !important;
     gap: 16px !important;
@@ -4984,25 +5052,574 @@ button.mma-footstep:focus-visible em {
 
 @media (max-width: 700px) {
   #mma-window .mma-map-screen { padding: 10px !important; gap: 8px; }
-  #mma-window .mma-toolbar { gap: 4px 8px; }
-  #mma-window .mma-toolbar .mma-brand.small { font-size: 17px !important; }
+  #mma-window .mma-toolbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) fit-content(52%);
+    grid-template-areas: 'brand close' 'region region' 'actions actions';
+    align-items: start;
+    gap: 3px 6px;
+  }
+  #mma-window .mma-toolbar > div:first-child,
+  #mma-window .mma-toolbar .mma-top-right { display: contents !important; }
+  #mma-window .mma-toolbar .mma-brand.small {
+    grid-area: brand;
+    align-self: center;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 17px !important;
+  }
   #mma-window.mma-theme-around .mma-toolbar .mma-brand.small { font-size: 22px !important; }
-  #mma-window .mma-region { line-height: 1.25; }
+  #mma-window.mma-theme-around .mma-toolbar .mma-brand .mma-control-icon { display: none; }
+  #mma-window .mma-region { grid-area: region; line-height: 1.25; }
   #mma-window .mma-region .mma-last-checked { display: block; }
-  #mma-window .mma-top-right { margin-inline-start: auto; }
-  #mma-window .mma-map-column > .mma-map-canvas { height: clamp(328px, 48dvh, 430px) !important; }
+  /* The full close label sits beside the brand, leaving the action row free to wrap. */
+  #mma-window .mma-toolbar .mma-top-right .mma-toolbar-actions {
+    grid-area: actions;
+    justify-self: end;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  #mma-window .mma-toolbar .mma-top-right .mma-toolbar-actions button {
+    flex: 0 0 44px;
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    font-size: var(--mma-body-font-size) !important;
+  }
+  #mma-window .mma-toolbar .mma-top-right > .mma-close-button {
+    grid-area: close;
+    justify-self: end;
+    width: auto !important;
+    min-width: 44px !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 44px !important;
+    margin: 0 !important;
+    padding: 4px 10px !important;
+    white-space: normal !important;
+    font-size: var(--mma-body-font-size) !important;
+  }
+  #mma-window .mma-map-column > .mma-map-canvas { height: clamp(320px, 40dvh, 390px) !important; }
   #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-map-canvas .mma-node > b { width: 28px !important; height: 28px !important; font-size: 16px !important; }
-  #mma-window .mma-map-filters button { padding-inline: 6px; }
+  #mma-window .mma-map-filters button { min-height: 44px; min-width: 44px; padding-inline: 6px; }
   #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-side-panel .mma-event-actions button { min-height: 40px; min-width: 40px; }
 }
 
 @media (max-width: 360px) {
-  #mma-window .mma-toolbar-actions { gap: 2px; }
-  #mma-window .mma-toolbar-actions button { width: 33px !important; min-width: 33px !important; }
   #mma-window .mma-map-canvas .mma-footstep { min-height: 25px; gap: 2px; padding-inline: 4px !important; }
   #mma-window .mma-map-canvas .mma-footstep em { max-width: 41px !important; }
   #mma-window .mma-map-canvas .mma-person-mark { width: 6px; height: 6px; }
   #mma-window.mma-theme-marauder .mma-map-canvas .mma-person-mark { width: 10px; height: 13px; }
   #mma-window .mma-map-filters { gap: 1px; }
   #mma-window .mma-map-filters .mma-filter-home { margin-inline-start: 0; }
+}
+
+/* Detail panels */
+#mma-window #mma-side-panel {
+  font-size: var(--mma-body-font-size);
+  line-height: 1.5;
+  color: var(--map-ink);
+  overflow-wrap: anywhere;
+  backdrop-filter: none;
+}
+
+#mma-window #mma-side-panel > :is(.mma-place-card, .mma-action-panel, .mma-quest-panel, .mma-memory-panel) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: .75em;
+  min-inline-size: 0;
+}
+
+#mma-window #mma-side-panel .mma-place-header {
+  align-items: flex-start;
+  gap: .45em;
+  margin: 0;
+  padding-block: 0 .6em;
+}
+
+#mma-window #mma-side-panel .mma-place-header > div {
+  align-items: center;
+  gap: .45em;
+}
+
+#mma-window #mma-side-panel .mma-place-header strong {
+  display: block;
+  min-inline-size: 0;
+  color: var(--map-ink) !important;
+  font-size: calc(var(--mma-body-font-size) * 1.26) !important;
+  line-height: 1.25;
+}
+
+#mma-window #mma-side-panel .mma-place-icon {
+  flex: none;
+  margin: 0;
+  font-size: var(--mma-body-font-size) !important;
+}
+
+#mma-window #mma-side-panel :is(button, input, summary) {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+}
+
+#mma-window #mma-side-panel :is(button, summary) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+#mma-window #mma-side-panel :is(button, input, summary):focus-visible {
+  outline: 2px solid var(--map-accent);
+  outline-offset: 2px;
+}
+
+#mma-window #mma-side-panel :is(.mma-place-header, .mma-event-actions, .mma-place-actions) > button,
+#mma-window #mma-side-panel :is(.mma-custom-search, .mma-recommend-buttons) > button {
+  min-inline-size: 36px !important;
+  min-block-size: 38px !important;
+  height: auto !important;
+  padding: .4em .65em !important;
+  color: var(--map-accent) !important;
+  background: transparent !important;
+  border: 1px solid var(--map-line) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+  font-size: calc(var(--mma-body-font-size) * .92) !important;
+  line-height: 1.25 !important;
+}
+
+#mma-window #mma-side-panel .mma-place-header > button,
+#mma-window #mma-side-panel .mma-event-actions > :is(.mma-action-choice, .mma-recommend-delete) {
+  display: inline-grid;
+  flex: 0 0 auto !important;
+  place-items: center;
+  width: 38px !important;
+  min-width: 38px !important;
+  min-block-size: 38px !important;
+  padding: 0 !important;
+}
+
+#mma-window #mma-side-panel :is(.mma-place-header, .mma-event-actions, .mma-place-actions) > button:is(:hover, .active):not(:disabled),
+#mma-window #mma-side-panel :is(.mma-custom-search, .mma-recommend-buttons) > button:hover:not(:disabled) {
+  color: var(--map-accent) !important;
+  border-color: var(--map-accent) !important;
+  background: var(--map-active) !important;
+}
+
+#mma-window #mma-side-panel .mma-place-actions > button[data-action='actions'],
+#mma-window #mma-side-panel .mma-custom-search > button {
+  background: var(--map-active) !important;
+  border-color: transparent !important;
+}
+
+#mma-window #mma-side-panel .mma-place-actions > .mma-discovery-dismiss {
+  flex: 0 1 auto;
+  align-self: flex-start;
+  padding-inline: .35em !important;
+  color: var(--map-muted) !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+#mma-window #mma-side-panel :is(.mma-event-actions, .mma-place-actions) {
+  min-inline-size: 0;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+#mma-window #mma-side-panel .mma-event-actions {
+  padding-block-start: .2em;
+}
+
+#mma-window #mma-side-panel :is(.mma-info-block, .mma-person-signal-block) {
+  min-inline-size: 0;
+  padding-block-end: .65em;
+}
+
+#mma-window #mma-side-panel .mma-info-block:last-of-type {
+  border-block-end: 0 !important;
+}
+
+#mma-window #mma-side-panel :is(.mma-info-block, .mma-person-signal-block) h4,
+#mma-window #mma-side-panel .mma-section-title {
+  margin: 0 0 .3em;
+  color: var(--map-accent) !important;
+  font-size: calc(var(--mma-body-font-size) * .94) !important;
+  line-height: 1.35;
+}
+
+#mma-window #mma-side-panel :is(.mma-info-block, .mma-person-signal-block, .mma-event-card) > :is(p, ul) {
+  margin-block: 0;
+  color: var(--map-ink) !important;
+  line-height: 1.5 !important;
+}
+
+#mma-window #mma-side-panel :is(.mma-info-block, .mma-person-signal-block) > p + p {
+  margin-block-start: .5em;
+}
+
+#mma-window #mma-side-panel :is(.mma-info-block, .mma-person-signal-block, .mma-event-card, .mma-evidence-anchors) ul {
+  padding-inline-start: 1.25em;
+}
+
+#mma-window #mma-side-panel :is(.mma-place-person, .mma-quest-place) {
+  min-block-size: 38px;
+  color: var(--map-accent) !important;
+  text-underline-offset: .18em;
+}
+
+#mma-window #mma-side-panel :is(.mma-place-person, .mma-quest-place) .mma-control-icon {
+  flex-shrink: 0;
+}
+
+#mma-window #mma-side-panel .mma-event-card {
+  min-inline-size: 0;
+  gap: .4em;
+  padding-block: .7em;
+}
+
+#mma-window #mma-side-panel .mma-event-card:last-child {
+  border-block-end: 0 !important;
+}
+
+#mma-window #mma-side-panel .mma-event-title {
+  align-items: start;
+  flex-wrap: wrap;
+  gap: .25em .5em;
+  line-height: 1.35;
+}
+
+#mma-window #mma-side-panel .mma-event-title > b {
+  flex: 1 1 9em;
+  min-inline-size: 0;
+  color: var(--map-ink) !important;
+}
+
+#mma-window #mma-side-panel :is(.mma-event-title > span, .mma-person-signal-meta small, .mma-status) {
+  max-inline-size: 100%;
+  color: var(--map-accent);
+}
+
+#mma-window #mma-side-panel :is(.mma-event-location, .mma-search-auto-save-note, .mma-evidence-note, .mma-empty) {
+  color: var(--map-muted) !important;
+  opacity: 1;
+}
+
+#mma-window #mma-side-panel .mma-quest-reward {
+  padding-block: .3em;
+  border-block: 0;
+}
+
+#mma-window #mma-side-panel .mma-quest-reward b {
+  color: var(--map-accent);
+}
+
+#mma-window #mma-side-panel .mma-person-signal-block {
+  padding-block-start: .6em;
+  border-block-start-color: var(--map-line) !important;
+}
+
+#mma-window #mma-side-panel :is(.mma-scroll-text, .mma-space-description) {
+  max-height: none !important;
+  overflow: visible;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#mma-window #mma-side-panel .mma-panel-note {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--map-muted) !important;
+  font-size: calc(var(--mma-body-font-size) * .92) !important;
+}
+
+#mma-window #mma-side-panel .mma-search-tabs {
+  gap: .2em .65em;
+}
+
+#mma-window #mma-side-panel .mma-search-tabs > button {
+  min-height: 42px;
+  padding: .4em .3em;
+  font-size: calc(var(--mma-body-font-size) * .94) !important;
+  line-height: 1.25;
+}
+
+#mma-window #mma-side-panel .mma-recommend-buttons {
+  margin: 0 !important;
+}
+
+#mma-window #mma-side-panel .mma-custom-search {
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) !important;
+}
+
+#mma-window #mma-side-panel .mma-custom-search > input {
+  min-inline-size: 0 !important;
+  min-block-size: 42px !important;
+  height: auto !important;
+  color: var(--map-ink) !important;
+  border: 1px solid var(--map-line) !important;
+  border-radius: 999px !important;
+  background: var(--map-surface) !important;
+  box-shadow: none !important;
+  font-size: var(--mma-body-font-size) !important;
+  line-height: 1.3 !important;
+}
+
+#mma-window #mma-side-panel .mma-custom-search > input::placeholder {
+  color: var(--map-muted) !important;
+  opacity: 1 !important;
+}
+
+#mma-window #mma-side-panel :is(.mma-notebook-section, .mma-evidence-anchors, .mma-track-history) {
+  min-inline-size: 0;
+  border-block-end: 1px solid var(--map-line) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+#mma-window #mma-side-panel :is(.mma-notebook-section, .mma-evidence-anchors, .mma-track-history) > summary {
+  min-block-size: 40px;
+  padding-block: .55em;
+  color: var(--map-ink) !important;
+  cursor: pointer;
+}
+
+#mma-window #mma-side-panel :is(.mma-notebook-section, .mma-evidence-anchors, .mma-track-history)[open] > summary {
+  color: var(--map-accent) !important;
+}
+
+#mma-window #mma-side-panel .mma-notebook-section small {
+  color: var(--map-muted);
+  opacity: 1;
+}
+
+#mma-window #mma-side-panel .mma-discovery-list {
+  gap: 0;
+}
+
+#mma-window #mma-side-panel .mma-discovery-list-card {
+  padding: .65em .3em;
+  border: 0 !important;
+  border-block-end: 1px solid var(--map-line) !important;
+  border-radius: 0 !important;
+  color: var(--map-ink) !important;
+  background: transparent !important;
+  transform: none;
+  transition: none;
+}
+
+#mma-window #mma-side-panel .mma-discovery-list-card:is(:hover, :focus-visible) {
+  background: var(--map-active) !important;
+}
+
+#mma-window #mma-side-panel .mma-discovery-card-icon {
+  box-shadow: none;
+}
+
+#mma-window #mma-side-panel .mma-discovery-list-card :is(small, em) {
+  word-break: normal;
+  color: var(--map-muted) !important;
+  opacity: 1;
+}
+
+#mma-window #mma-side-panel .mma-debug-entry pre {
+  max-inline-size: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#mma-window.mma-theme-marauder #mma-side-panel .mma-place-header {
+  border-block-end: 3px double var(--map-line) !important;
+}
+
+#mma-window.mma-theme-marauder #mma-side-panel .mma-place-header .mma-place-icon {
+  filter: sepia(.52);
+}
+
+#mma-window.mma-theme-modern #mma-side-panel .mma-place-header .mma-place-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.8em;
+  block-size: 1.8em;
+  border: 1px solid var(--map-line);
+  border-radius: 5px;
+  background: var(--map-canvas);
+}
+
+#mma-window.mma-theme-modern #mma-side-panel .mma-custom-search > input {
+  background: var(--map-canvas) !important;
+}
+
+#mma-window.mma-theme-around #mma-side-panel .mma-place-header .mma-place-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.8em;
+  block-size: 1.8em;
+  border-radius: 50%;
+  background: var(--map-active);
+}
+
+#mma-window.mma-theme-around #mma-side-panel .mma-place-actions > button[data-action='actions'] {
+  color: var(--map-accent) !important;
+  background: var(--map-active) !important;
+  border-color: var(--map-line) !important;
+}
+#mma-window.mma-theme-around #mma-side-panel .mma-custom-search > button {
+  color: white !important;
+  background: var(--map-accent) !important;
+}
+
+@media (max-width: 700px), (any-pointer: coarse) {
+  #mma-window #mma-side-panel :is(.mma-place-header, .mma-event-actions, .mma-place-actions, .mma-custom-search, .mma-recommend-buttons, .mma-search-tabs) > button,
+  #mma-window #mma-side-panel :is(.mma-custom-search > input, .mma-place-person, .mma-quest-place, .mma-notebook-section > summary) {
+    min-block-size: 44px !important;
+  }
+
+  #mma-window #mma-side-panel .mma-place-header > button,
+  #mma-window #mma-side-panel .mma-event-actions > :is(.mma-action-choice, .mma-recommend-delete) {
+    width: 44px !important;
+    min-width: 44px !important;
+  }
+}
+
+
+/* Board coordinates are based on the rendered marker boxes. Keep a full
+   two-line label and reserve enough board height for dense location rows. */
+#mma-window .mma-map-column > .mma-map-canvas {
+  --mma-marker-width: min(190px, calc((100cqw - 20px) / var(--mma-marker-columns, 3) - 10px));
+  min-height: calc(110px + var(--mma-marker-rows, 1) * var(--mma-marker-row-height, 102px)) !important;
+}
+@media (max-width: 560px) {
+  #mma-window .mma-map-column > .mma-map-canvas[data-mma-dense-markers] {
+    --mma-marker-row-height: calc(96px + var(--mma-body-font-size) * 2.6);
+  }
+}
+#mma-window #mma-map-canvas button.mma-node {
+  max-width: var(--mma-marker-width, 30%);
+}
+#mma-window #mma-map-canvas button.mma-node > .mma-node-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  line-height: 1.18;
+  text-align: center;
+}
+#mma-window #mma-map-canvas .mma-footstep em {
+  max-width: clamp(66px, 26cqw, 136px) !important;
+}
+#mma-window #mma-map-canvas:not(.mma-map-measure-markers) .mma-footstep.mma-marker-compact {
+  box-sizing: border-box;
+  width: 44px;
+  justify-content: center;
+}
+#mma-window #mma-map-canvas:not(.mma-map-measure-markers) .mma-footstep.mma-marker-compact em { display: none; }
+#mma-window #mma-map-canvas .mma-marker-group {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 34px;
+  padding: 3px 7px;
+  color: var(--map-accent);
+  background: var(--map-surface);
+  border: 1px solid var(--map-line);
+  border-radius: 999px;
+  box-shadow: 0 2px 4px var(--map-shadow);
+  font: inherit;
+  line-height: 1.1;
+}
+#mma-window #mma-map-canvas[data-mma-markers-pending] :is(.mma-node, .mma-footstep, .mma-discovery-marker, .mma-marker-group),
+#mma-window #mma-map-canvas .mma-marker-unplaced {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+#mma-window #mma-map-canvas.mma-hide-people .mma-marker-group[data-marker-kind="people"],
+#mma-window #mma-map-canvas.mma-hide-discoveries .mma-marker-group[data-marker-kind="discoveries"],
+#mma-window .mma-map-filters > [hidden] {
+  display: none !important;
+}
+#mma-window #mma-map-canvas.mma-map-measure-markers.mma-hide-people :is(.mma-footstep, .mma-marker-group[data-marker-kind="people"]),
+#mma-window #mma-map-canvas.mma-map-measure-markers.mma-hide-discoveries .mma-marker-group[data-marker-kind="discoveries"] {
+  display: flex !important;
+  visibility: hidden !important;
+}
+#mma-window #mma-map-canvas.mma-map-measure-markers.mma-hide-discoveries .mma-discovery-marker {
+  display: grid !important;
+  visibility: hidden !important;
+}
+
+#mma-window .mma-side-panel .mma-marker-list > ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#mma-window .mma-marker-list li + li { border-top: 1px solid var(--map-line); }
+#mma-window .mma-marker-list li > button {
+  display: grid;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 4px;
+  text-align: start;
+  color: var(--map-ink);
+  background: transparent;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+#mma-window .mma-marker-list li > button:hover { background: var(--map-active); }
+#mma-window .mma-marker-list small { display: block; color: var(--map-muted); }
+#mma-window .mma-marker-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--map-line);
+}
+#mma-window .mma-marker-pages button {
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1px solid var(--map-line);
+  border-radius: 999px;
+  color: var(--map-accent);
+  background: var(--map-surface);
+}
+
+#mma-window #mma-map-canvas .mma-map-home { right: 46px; }
+#mma-window #mma-map-canvas #mma-map-resize-handle { color: var(--map-accent); }
+#mma-window #mma-map-canvas #mma-map-resize-handle::before {
+  background: repeating-linear-gradient(135deg, transparent 0 3px, currentColor 3px 4px, transparent 4px 6px);
+  clip-path: polygon(100% 34%, 100% 100%, 34% 100%);
+}
+
+@media (pointer: coarse) {
+  #mma-window #mma-map-canvas :is(.mma-footstep, .mma-marker-group) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #mma-window #mma-map-canvas :is(.mma-discovery-marker, .mma-map-home, .mma-map-discovery-trigger) {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  #mma-window #mma-map-canvas .mma-map-home { right: 58px; }
+  #mma-window #mma-map-canvas #mma-map-resize-handle { width: 44px; height: 44px; }
 }

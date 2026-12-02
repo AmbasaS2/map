@@ -13,7 +13,7 @@
 
 ## 📥 Installation and First Steps
 
-**Current version: 3.2.20.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
+**Current version: 3.2.21.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
 
 Quest cards display unavailable reward information in the interface language and keep authored reward text.
 
@@ -163,9 +163,11 @@ If you move to another chat or disable the extension, a late result from the pre
 
 Around highlights the roleplay position in blue. The selected place has a separate outline. An existing Bonbon Board theme setting is automatically moved to Around while keeping saved maps, notebook entries, and tracking records.
 
-On wide desktop screens, the board is beside the details. On narrower or shorter screens, the details are below the board.
+On wide desktop screens, the board is beside the details. On narrower or shorter screens, the details are below the board. On phones, the board starts at a compact height and can still be resized with the handle.
 
-Use **Person** and **Discovery** beneath the board to show or hide those markers. The switches only affect what is shown and require no AI request. **Quests** opens the complete list, and **Current location** returns the selection to the roleplay position. Individual quest actions are available both in the list and in the location details.
+Use **Person** and **Discovery** beneath the board to show or hide those markers. The switches only affect what is shown. They make no AI requests and save no data. **Quests** opens the complete list, and **Current location** returns the selection to the roleplay position. Individual quest actions are available both in the list and in the location details.
+
+When the board is crowded, character and discovery markers can appear as numbered groups. Select a group to open its entries, or use **Marker list** below the board when it appears.
 
 The area, time, and scene summary appear above the map. **S.H.I.E.L.D. Field Locator (MCU AU)** also shows when the map was last checked.
 
@@ -437,7 +439,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ## 📥 설치 및 처음 사용하기
 
-**현재 버전: 3.2.20.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
+**현재 버전: 3.2.21.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
 
 퀘스트에 보상 정보가 없으면 UI 언어로 안내합니다. 입력된 보상 문구는 유지합니다.
 
@@ -585,9 +587,11 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 Around에서는 RP의 현재 위치를 파란색으로 표시하고, 열어 본 장소에는 별도 테두리를 표시합니다. 기존 Bonbon Board 설정은 Around로 이전되며 지도, 수첩, 추적 기록은 그대로 이어집니다.
 
-넓은 데스크톱 화면에서는 지도판 옆에 상세 정보가 표시됩니다. 좁거나 낮은 화면에서는 지도판 아래에 표시됩니다.
+넓은 데스크톱 화면에서는 지도판 옆에 상세 정보가 표시됩니다. 좁거나 낮은 화면에서는 지도판 아래에 표시됩니다. 휴대폰에서는 지도판이 더 낮은 높이로 열리며, 핸들로 높이를 조절할 수 있습니다.
 
-지도 아래의 **인물**과 **발견**으로 각각의 표식을 켜거나 끌 수 있습니다. 표시만 바뀌며 AI를 호출하지 않습니다. **퀘스트**를 누르면 전체 목록이 열리고, **현재 위치**를 누르면 RP의 현재 위치가 선택됩니다. 장소 상세와 전체 목록에서 개별 퀘스트의 반영 방식을 선택할 수 있습니다.
+지도 아래의 **인물**과 **발견**으로 각각의 표식을 켜거나 끌 수 있습니다. 표시만 바뀌며 AI 호출이나 데이터 저장이 발생하지 않습니다. **퀘스트**를 누르면 전체 목록이 열리고, **현재 위치**를 누르면 RP의 현재 위치가 선택됩니다. 장소 상세와 전체 목록에서 개별 퀘스트의 반영 방식을 선택할 수 있습니다.
+
+표식이 많은 지도에서는 인물과 발견 표식이 숫자가 붙은 묶음으로 표시될 수 있습니다. 묶음을 누르면 해당 목록이 열립니다. 지도 아래에 **표식 목록**이 나타나면 여기서도 표식을 확인할 수 있습니다.
 
 지도 위쪽에는 현재 구역, 시간대와 장면 요약이 표시됩니다. **S.H.I.E.L.D. Field Locator (MCU AU)**에서는 지도를 마지막으로 확인한 시각도 함께 표시됩니다.
 

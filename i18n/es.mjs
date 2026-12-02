@@ -1,5 +1,9 @@
 // Spanish translations of extension-authored UI only.
 export const UI = Object.freeze({
+  "표식 목록": "Lista de marcadores",
+  "이전": "Anterior",
+  "다음": "Siguiente",
+  "표시할 표식이 없습니다.": "No hay marcadores para mostrar.",
   "퀘스트": "Misiones",
   "현재 상황": "Situación actual",
   "주변 인물": "Personajes cercanos",

@@ -1,6 +1,10 @@
 // English UI fallback for map extension (Korean remains the source language).
 // Only UI literals belong here. Never translate roleplay content or stored map data.
 export const ENGLISH_UI = Object.freeze({
+  "표식 목록": "Marker list",
+  "이전": "Previous",
+  "다음": "Next",
+  "표시할 표식이 없습니다.": "There are no visible markers.",
   "퀘스트": "Quests",
   "현재 상황": "Current situation",
   "주변 인물": "People nearby",

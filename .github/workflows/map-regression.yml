@@ -14,9 +14,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install the browser test driver
+        run: npm install --no-audit --no-fund --ignore-scripts --no-save --prefix "$RUNNER_TEMP/map-ui-browser" playwright-core@1.62.1
       - name: Check syntax and regression tests
         run: |
           node --check index.js
           export MAP_TEST_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -x "$MAP_TEST_CHROME"
+          export MAP_TEST_PLAYWRIGHT="$RUNNER_TEMP/map-ui-browser/node_modules/playwright-core"
           node --test *.test.mjs
