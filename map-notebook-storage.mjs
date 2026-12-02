@@ -56,8 +56,8 @@ async function exists(path,context) {
     const result = await post('/api/files/verify',{urls:[path]},context);
     return result?.[path] === true;
 }
-async function read(path,context,verifiedPresent=false) {
-    if (!verifiedPresent && !await exists(path,context)) return null;
+async function read(path,context) {
+    if (!await exists(path,context)) return null;
     const result = await fetch(path,{method:'GET',headers:headers(context),cache:'no-store'});
     if (!result.ok) throw new Error('Map notebook read failed (' + result.status + ', ' + path + ')');
     try { return await result.json(); }
@@ -133,8 +133,8 @@ function validSnapshot(key,value) {
         throw Error('Invalid/mismatched map notebook file: '+key);
     return value;
 }
-export async function readNotebookSnapshot(key,context,{verifiedPresent=false}={}) {
-    const item=validSnapshot(key,await read(notebookPath(key),context,verifiedPresent));
+export async function readNotebookSnapshot(key,context) {
+    const item=validSnapshot(key,await read(notebookPath(key),context));
     return item ? {notebook:item.notebook,revision:item.revision} : null;
 }
 export async function writeNotebookSnapshot(key,notebook,expectedRevision,context,options={}) {

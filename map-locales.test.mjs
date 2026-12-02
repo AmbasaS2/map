@@ -57,7 +57,7 @@ test('all static toast and loader notices have translations in each supported di
         '지도 공용 수첩 저장소를 확인하지 못했습니다. 기존 데이터를 보호하기 위해 저장을 중단했습니다.',
         '위치 신호망을 갱신하는 동안에는 직전 기록을 복원할 수 없습니다.',
         '공용 수첩 파일 저장에 실패했습니다. 변경 내용을 보호하려면 다른 기기를 확인하고 다시 저장해 주세요.',
-        '주변 탐색', '현재 작전 구역의 위치 신호를 다시 확보했습니다.',
+        '게임판을 새로 배치했습니다.', '현재 작전 구역의 위치 신호를 다시 확보했습니다.',
         '지도 새로고침이 완료되었습니다.', '이 장소만 다시 살피는 중...',
         '공용 수첩 저장소 오류', '공용 수첩 파일을 확인하지 못했습니다. 지도 데이터는 삭제되지 않았습니다.',
         '공용 수첩 저장소 확인 중...',
@@ -77,18 +77,19 @@ test('all static toast and loader notices have translations in each supported di
     }
 });
 test('dynamic notifications preserve names, numbers and placeholder-like user text', () => {
-    const keys = ['checkSignal','findSignal','locationLimit','signalShown',
-        'trackFuture','refreshTracked','locationRefreshed','inspectTarget',
-        'inspectFootstep','actionFailed','profileNotFound'];
+    const keys = ['checkSignal','findSignal','locationLimit','piecePlaced','signalShown','routeCardSaved',
+        'trackFuture','refreshTracked','tileRefreshed','locationRefreshed','inspectTarget','inspectPiece',
+        'inspectFootstep','actionFailed','profileNotFound','locationPeople'];
     const name = '검색 $& {1} / NPC';
     for (const locale of supported) {
         const h = uiHarness(locale);
         for (const key of keys) assert.ok(h.mapUiFormat(key,name).includes(name),locale+' '+key);
         assert.ok(h.mapUiFormat('showDiscoveryCount',name,42).includes(name));
         assert.ok(h.mapUiFormat('showDiscoveryCount',name,42).includes('42'));
+        assert.ok(h.mapUiFormat('boardDiscoveries',42).includes('42'));
         assert.ok(h.mapUiFormat('requestTimeout',30000).includes('30000'));
     }
-    for (const key of keys) assert.ok(index.includes("mapUiFormat('"+key+"'"),key);
+    for (const key of keys.filter(key => key !== 'locationPeople')) assert.ok(index.includes("mapUiFormat('"+key+"'"),key);
 });
 test('provider and storage failures display localized guidance rather than raw exceptions', () => {
     for (const locale of supported) {
@@ -109,7 +110,7 @@ test('provider and storage failures display localized guidance rather than raw e
         assert.equal(h.mapUserErrorMessage(new Error('JSON parse error'),false),
             h.localizeMapUiText('모델 응답 형식을 읽지 못했습니다.'));
     }
-    const loader=between('async function withLoader(', 'function toast(');
+    const loader=between('async function withLoader(', 'function showBonbonToast(');
     assert.ok(loader.includes('mapUserErrorMessage(error, options.renderFailurePanel !== false)'));
     assert.ok(loader.includes("pushDebugLog('loader.error', String(error?.message || error || ''), error)"));
 });
