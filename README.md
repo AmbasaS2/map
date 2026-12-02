@@ -7,13 +7,17 @@
 
 ## 📸 Screenshots
 
+The screenshots illustrate the interface and example roleplay data; the displayed map contents vary by chat.
+
 <p align="center">
   <a href="assets/readme/guides/en-preview.webp"><img src="assets/readme/guides/en-preview.webp" alt="Roleplay map" width="640" /></a>
 </p>
 
 ## 📥 Installation and First Steps
 
-**Current version: 3.2.21.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
+**Current version: 3.2.22.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
+
+Version 3.2.22 keeps the three redesigned map themes, separate person/discovery visibility controls, all-quests view, current-location return, and individual quest actions. It retains established map and single-location generation instructions while preserving the fixes for map continuity, notebook storage, and responsive marker placement. Existing Bonbon Board settings migrate to Around without deleting map or notebook data.
 
 Quest cards display unavailable reward information in the interface language and keep authored reward text.
 
@@ -200,7 +204,7 @@ Select a location node to open its details.
 
 The `🔄` on a location card **checks only the selected location again**. It does not rebuild the full map.
 
-A location refresh uses a main request of up to 6,500 tokens regardless of output mode and requests 0–1 quest for that location. A separate optional review of the refreshed location's emoji may use up to 600 tokens.
+A location refresh uses a main request of up to 6,500 tokens regardless of output mode and requests 0–1 quest for that location. The existing suitable location emoji is retained; if the location still has only a generic pin, a separate optional emoji review may use up to 600 tokens.
 
 Use **Apply** for the whole location. If it has a linked quest, you can include it or apply the location alone. To change one quest's application mode, use the buttons on its card.
 
@@ -439,7 +443,9 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ## 📥 설치 및 처음 사용하기
 
-**현재 버전: 3.2.21.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
+**현재 버전: 3.2.22.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
+
+3.2.22에서는 새로 디자인한 세 가지 테마, 인물·발견 표시 전환, 전체 퀘스트 보기, 현재 위치 복귀, 퀘스트별 반영 기능을 제공합니다. 기존 지도·장소 생성 지시문을 유지하면서 지도 연속성, 수첩 저장 및 반응형 표식 배치 개선을 반영했습니다. 기존 Bonbon Board 설정은 지도나 수첩 데이터 삭제 없이 Around로 이전됩니다.
 
 퀘스트에 보상 정보가 없으면 UI 언어로 안내합니다. 입력된 보상 문구는 유지합니다.
 
@@ -624,7 +630,7 @@ Around에서는 RP의 현재 위치를 파란색으로 표시하고, 열어 본 
 
 장소 카드의 `🔄`는 **선택한 장소만 다시 확인**합니다. 전체 지도를 새로 만드는 버튼이 아닙니다.
 
-장소 새로고침은 출력 모드와 관계없이 최대 6,500토큰의 본 요청을 사용하며, 해당 장소의 퀘스트는 0~1개를 목표로 다시 확인합니다. 새로고침한 장소의 이모지를 검수하는 최대 600토큰의 별도 선택 요청이 추가될 수 있습니다.
+장소 새로고침은 출력 모드와 관계없이 최대 6,500토큰의 본 요청을 사용하며, 해당 장소의 퀘스트는 0~1개를 목표로 다시 확인합니다. 기존의 적절한 장소 이모지는 유지합니다. 일반 위치 핀만 남아 있는 장소는 최대 600토큰의 별도 이모지 검수 요청이 추가될 수 있습니다.
 
 장소 전체를 반영하려면 **반영**을 누릅니다. 연결된 퀘스트가 있으면 함께 반영할지 선택할 수 있습니다. 퀘스트 하나의 반영 방식을 바꾸려면 해당 카드의 버튼을 사용합니다.
 
