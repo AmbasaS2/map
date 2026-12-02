@@ -8,7 +8,7 @@
 ## 📸 Screenshots
 
 <p align="center">
-  <a href="assets/readme/guides/preview.webp"><img src="assets/readme/guides/preview.webp" alt="롤플레이 지도 / RP Map" width="640" /></a>
+  <a href="assets/readme/guides/en-preview.webp"><img src="assets/readme/guides/en-preview.webp" alt="Roleplay map" width="640" /></a>
 </p>
 
 ## 📥 Installation and First Steps
@@ -33,7 +33,7 @@ The restore button is available only when the current chat has a previous map to
 
 **Choose a connection profile, theme, and output mode → open or generate the map → review locations, characters, and quests → apply them to the roleplay or save them to the notebook → explore, search, and track when needed → refresh or restore**
 
-Settings and map state are saved whenever they change. Simply viewing information on the map does not add it to the roleplay. Only items for which you choose an apply mode are passed to subsequent responses.
+Map settings and saved map data are kept between sessions. Simply viewing information on the map does not add it to the roleplay. Only items for which you choose an apply mode are passed to subsequent responses.
 
 ---
 
@@ -61,11 +61,15 @@ Choose the API used to generate map content.
 | **Around** | A light navigation-style map with place markers and a blue current-position indicator. |
 
 <p align="center">
-  <a href="assets/readme/guides/shield.webp"><img src="assets/readme/guides/shield.webp" alt="기관 관제 지도 / S.H.I.E.L.D. Field Locator" width="640" /></a>
+  <a href="assets/readme/guides/en-shield.webp"><img src="assets/readme/guides/en-shield.webp" alt="S.H.I.E.L.D. Field Locator" width="640" /></a>
+</p>
+
+<p align="center">
+  <a href="assets/readme/guides/en-around.webp"><img src="assets/readme/guides/en-around.webp" alt="Around navigation map" width="640" /></a>
 </p>
 
 
-The theme changes the screen colors, markers, and button names. Regardless of theme, the map uses the same structure and generates its contents from the world, era, and locations established by the current roleplay and character information.
+The theme changes the board artwork, colors, markers, and button names. The background artwork is decorative. In all three themes, locations and position signals come from the current roleplay and character information.
 
 ### 📦 Output Mode
 
@@ -96,7 +100,7 @@ All three themes inherit the current SillyTavern font and share the Map font-siz
 
 ### 🧹 Shared Map Data Cleanup
 
-Select **🧹 공용 지도 데이터 정리** to choose one character whose character-shared map data should be cleared. The selector lists characters with saved shared data, places the current character first, and also displays unmatched saved entries so that they can be removed deliberately.
+Select **🧹 Clean up shared map data** to choose one character whose character-shared map data should be cleared. The selector lists characters with saved shared data, places the current character first, and also displays unmatched saved entries so that they can be removed deliberately.
 
 Cleanup deletes only the selected character's shared data:
 
@@ -120,11 +124,11 @@ When map generation or saving does not work correctly, view up to 40 of the most
 
 ## 🗺️ Opening the Map
 
-Select **Map** in the Extensions menu, then use the activation button for the chosen theme.
+Select **Map** in the Extensions menu. If the activation screen appears, use the button for the chosen theme.
 
 - **Marauder's Map:** `I solemnly swear that I am up to no good.`
-- **S.H.I.E.L.D. Field Locator:** `보안 인증 후 신호망 접속` (Connect After Security Authentication) for a new map, or `보안 인증 후 기록 복원` (Restore Record After Security Authentication) when a map is already saved
-- **Around:** `지도 열기`
+- **S.H.I.E.L.D. Field Locator:** `Authenticate and connect` for a new map, or `Authenticate and restore records` when a map is already saved
+- **Around:** `Open map`
 
 - If the current chat already has a saved map, the existing map opens again.
 - If there is no saved map, the extension reads the recent roleplay and creates a new one.
@@ -139,7 +143,7 @@ If you move to another chat or disable the extension, a late result from the pre
 ## 📍 Map Screen
 
 <p align="center">
-  <a href="assets/readme/guides/board.webp"><img src="assets/readme/guides/board.webp" alt="지도판 사용법 / Map board" width="640" /></a>
+  <a href="assets/readme/guides/en-board.webp"><img src="assets/readme/guides/en-board.webp" alt="Map board and location details" width="640" /></a>
 </p>
 
 ### Map Board
@@ -152,20 +156,22 @@ If you move to another chat or disable the extension, a late result from the pre
 | **Current-location highlight** | Shows the actual current location of the two protagonists. It does not move when another location is selected. |
 | **Selected-location highlight** | Shows the location currently opened by the user, separately from the actual current location. |
 | **Number beside a location** | Shows how many quests can be checked at that location. |
-| **👣 Footprint / position signal / character piece** | Opens the detected character's name and current status. |
-| **Floating emoji** | Opens a person, animal, object, letter, door, package, or other item revealed through exploration. |
-| **Upper-right `🪄` / `📡` / `🔑`** | Runs a separate request to explore things not yet shown on the current map. |
+| **Footprint / position signal / character marker** | Opens the detected character's name and current status. |
+| **Discovery emoji marker** | Opens a person, animal, object, letter, door, package, or other item revealed through exploration. |
+| **Upper-right exploration button (wand, dish, or magnifying glass)** | Runs a separate request to explore things not yet shown on the current map. |
 | **Handle below the board** | Drag up or down to resize the map board's height. |
 
 Around highlights the roleplay position in blue. The selected place has a separate outline. An existing Bonbon Board theme setting is automatically moved to Around while keeping saved maps, notebook entries, and tracking records.
 
-Use the filters beneath the board to show or hide people and discoveries. **Quests** opens the complete list, and **Current location** returns the selection to the roleplay position. Individual quest actions are available both in the list and in the location details.
+On wide desktop screens, the board is beside the details. On narrower or shorter screens, the details are below the board.
+
+Use **Person** and **Discovery** beneath the board to show or hide those markers. The switches only affect what is shown and require no AI request. **Quests** opens the complete list, and **Current location** returns the selection to the roleplay position. Individual quest actions are available both in the list and in the location details.
 
 The area, time, and scene summary appear above the map. **S.H.I.E.L.D. Field Locator (MCU AU)** also shows when the map was last checked.
 
 ### Top Buttons
 
-Current controls use Font Awesome icons; the labels below describe their functions. Older screenshots may show the earlier emoji buttons.
+The controls use Font Awesome icons. The labels below describe their functions.
 
 
 
@@ -194,7 +200,7 @@ The `🔄` on a location card **checks only the selected location again**. It do
 
 A location refresh uses a main request of up to 6,500 tokens regardless of output mode and requests 0–1 quest for that location. A separate optional review of the refreshed location's emoji may use up to 600 tokens.
 
-Under `📓 반영` (Apply), you can apply the whole location together with its quest, or select only the quest you want.
+Use **Apply** for the whole location. If it has a linked quest, you can include it or apply the location alone. To change one quest's application mode, use the buttons on its card.
 
 ---
 
@@ -210,7 +216,8 @@ If there is no confirmed external reaction directly related to the protagonists,
 Each quest displays:
 
 - the quest and its current situation
-- the connected location
+- the connected location, which you can open from the complete list
+- the current application or collection status
 - situations and choices that may become available while it progresses
 - concrete expected rewards usable in the roleplay, such as an object, key, equipment, access permission, promise, assistance, or information
 
@@ -220,7 +227,7 @@ Quests do not start automatically in the roleplay. A quest is passed to the next
 
 ## 👣 Character Position Signals
 
-Select a footprint, position signal, or character piece on the map to check that character's current state.
+Select a footprint, position signal, or character marker on the map to check that character's current state.
 
 | Available information | Example |
 |---|---|
@@ -232,7 +239,7 @@ Select a footprint, position signal, or character piece on the map to check that
 
 When a footprint without current saved details is opened, the extension uses up to 5,000 tokens to generate and save the character's current state. If the age evidence is ambiguous or conflicts with established information, one short supplemental check of up to 700 tokens may run.
 
-Select `👁 이후 동선 추적` (Track Later Movement) to add the character to the notebook's tracking list. **지금 어디 있지?** (Where are they now?) in the tracking list uses up to 5,000 tokens to update the latest location and activity.
+Select `👁 Track future movements` to add the character to the notebook's tracking list. **Where are they now?** in the tracking list uses up to 5,000 tokens to update the latest location and activity.
 
 **👣 Show route on map** connects logged positions that match unique locations currently shown on the map. Solid lines connect high-confidence logged points, dashed lines indicate uncertain estimates. These are visual links between recorded nodes, not verified streets or actual travel paths. Unknown or unmapped stops are never connected.
 
@@ -241,7 +248,7 @@ Select `👁 이후 동선 추적` (Track Later Movement) to add the character t
 ## 🪄 Application Modes
 
 <p align="center">
-  <a href="assets/readme/guides/apply.webp"><img src="assets/readme/guides/apply.webp" alt="반영 방식 / Application modes" width="640" /></a>
+  <a href="assets/readme/guides/en-apply.webp"><img src="assets/readme/guides/en-apply.webp" alt="Individual quest application modes" width="640" /></a>
 </p>
 
 Locations, quests, characters, discoveries, and searched places are managed through the same set of actions.
@@ -260,10 +267,10 @@ Only information with a selected application mode is provided to subsequent AI r
 
 ---
 
-## 🪄 Revelio / 📡 Nearby Scan / 🔑 Key Card
+## 🪄 Revelio / 📡 Nearby Scan / 🔎 Explore nearby
 
 <p align="center">
-  <a href="assets/readme/guides/explore.webp"><img src="assets/readme/guides/explore.webp" alt="탐색·검색·수첩 / Discovery, search and notebook" width="640" /></a>
+  <a href="assets/readme/guides/en-explore.webp"><img src="assets/readme/guides/en-explore.webp" alt="Exploration, search, and notebook" width="640" /></a>
 </p>
 
 Newly generated discoveries carry an **Observed in RP / Inferred / Rumor** evidence tag. The 'observed' tag is used only when the supplied recent roleplay has a matching anchor; previous AI maps alone cannot confirm facts. The tag and supporting anchors are AI assessments, not proof. Inferred information and rumors stay explicitly uncertain even when you apply them.
@@ -275,8 +282,8 @@ The button in the upper-right corner of the map board uses a separate AI request
 | Map theme | Button and feature name | Generated content |
 |---|---|---|
 | **Marauder's Map (HP AU)** | `🪄` **Revelio** | Basic: 5–7 items, up to 5,000 tokens / Saver: 3–5 items, up to 2,500 tokens |
-| **S.H.I.E.L.D. Field Locator (MCU AU)** | `📡` **주변 상황 탐색** (Nearby Scan) | Basic: 5–7 items, up to 5,000 tokens / Saver: 3–5 items, up to 2,500 tokens |
-| **Around** | `🔎` **주변 탐색** (Explore nearby) | Basic: 5–7 items, up to 5,000 tokens / Saver: 3–5 items, up to 2,500 tokens |
+| **S.H.I.E.L.D. Field Locator (MCU AU)** | `📡` **Nearby Scan** | Basic: 5–7 items, up to 5,000 tokens / Saver: 3–5 items, up to 2,500 tokens |
+| **Around** | `🔎` **Explore nearby** | Basic: 5–7 items, up to 5,000 tokens / Saver: 3–5 items, up to 2,500 tokens |
 
 The counts in the table are target ranges. Duplicate or incorrectly formatted results are excluded, so fewer items may actually appear.
 
@@ -291,7 +298,7 @@ Select a marker to view:
 
 Apply only the discoveries you want, or collect them in the notebook, using the same actions as for locations and quests.
 
-**현재 지도에서 숨기기** (Hide from Current Map) removes that marker only from the current map board. Information already collected in the notebook or applied to the roleplay remains intact.
+**Hide from current map** removes that marker only from the current map board. Information already collected in the notebook or applied to the roleplay remains intact.
 
 Running the exploration again replaces existing markers that have not been collected. Discoveries already collected or applied remain in the notebook.
 
@@ -299,7 +306,7 @@ Running the exploration again replaces existing markers that have not been colle
 
 ## 🔎 Character and Place Search
 
-Select `🔎` to choose between the **인물 찾기** (Find Person) and **장소 찾기** (Find Place) tabs.
+Select `🔎` to choose between the **Find person** and **Find place** tabs.
 
 ### Find Person
 
@@ -312,11 +319,11 @@ For a character who is not on the map, the extension separately searches for a l
 
 If the evidence for the character's age is ambiguous or conflicts with established information, one short supplemental check of up to 700 tokens may run.
 
-Person-search records are automatically saved to the notebook. `지도에 표시` (Show on Map) saves the result as a position signal with character details. Selecting that marker later does not send another AI request while the saved details still match the current signal. `👁 이후 동선 추적` (Track Later Movement) is used to check the character's new location and route after the roleplay has progressed.
+Person-search records are automatically saved to the notebook. `Show on map` saves the result as a position signal with character details. Selecting that marker later does not send another AI request while the saved details still match the current signal. `👁 Track future movements` is used to check the character's new location and route after the roleplay has progressed.
 
 Previous person-search records can be reopened or deleted from the notebook. Deleting a search record does not remove a character who is already being tracked or whose information was separately applied or collected.
 
-If the specific searched location does not exist on the map when `지도에 표시` is selected, a location node for the search result is added and the character signal is placed there. If the map already contains 12 locations and cannot accept another node, the extension reports that it cannot add the location instead of attaching the character to an incorrect one.
+If the specific searched location does not exist on the map when `Show on map` is selected, a location node for the search result is added and the character signal is placed there. If the map already contains 12 locations and cannot accept another node, the extension reports that it cannot add the location instead of attaching the character to an incorrect one.
 
 Age and school year are not inferred from a name alone. The extension uses explicit information from the roleplay and character card together with the current world's date or era, school year, title, role, and established character chronology.
 
@@ -341,14 +348,14 @@ A place you like can be applied immediately or collected in the `📓` notebook.
 
 ## 👁 Character Tracking
 
-Select `👁 이후 동선 추적` (Track Later Movement) in character details to check that character's later location and movement again from the notebook.
+Select `👁 Track future movements` in character details to check that character's later location and movement again from the notebook.
 
 
 
 | Feature | Description |
 |---|---|
-| **지금 어디 있지?** (Where are they now?) | Reads the current roleplay again and updates the character's location and activity. |
-| **이전 동선** (Previous Route) | Expands the previously checked location and activity history. |
+| **Where are they now?** | Reads the current roleplay again and updates the character's location and activity. |
+| **Movement history** | Expands the previously checked location and activity history. |
 | **Apply button** | Applies the character's latest route and current state to the next response. |
 | **Stop tracking** | Removes the character from the tracking list. |
 
@@ -399,7 +406,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 | **Find a person already on the current map `🔎`** | Reuses a detailed profile that still matches the current signal. If the profile is missing or outdated, or only a name and basic location exist, generates the detailed state again. |
 | **Find a person not on the map `🔎`** | Reads the current roleplay and separately searches for the character's location and activity. |
 | **Find a place `🔎`** | Generates places suited to the entered conditions and current setting. |
-| **Revelio `🪄`, Nearby Scan `📡`, or Key Card `🔑`** | Sends a separate request to generate concrete subjects and changes not yet shown on the map. |
+| **Revelio `🪄`, Nearby Scan `📡`, or Explore nearby `🔎`** | Sends a separate request to generate concrete subjects and changes not yet shown on the map. |
 | **Open a footprint or position signal without a current matching profile** | Generates and saves the detailed state from the name and basic location. It may run again after the map signal changes. |
 | **Tracked character's ‘Where are they now?’** | Reads the recent roleplay and updates that character's location and activity. |
 | **Change an apply, collect, or tracking setting** | Updates only the storage state and whether the information is passed to subsequent responses. |
@@ -425,12 +432,12 @@ Refreshing the full map or a single location saves the immediately preceding sta
 ## 📸 화면
 
 <p align="center">
-  <a href="assets/readme/guides/preview.webp"><img src="assets/readme/guides/preview.webp" alt="롤플레이 지도 / RP Map" width="640" /></a>
+  <a href="assets/readme/guides/preview.webp"><img src="assets/readme/guides/preview.webp" alt="롤플레이 지도" width="640" /></a>
 </p>
 
 ## 📥 설치 및 처음 사용하기
 
-**현재 버전: 3.2.17.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
+**현재 버전: 3.2.20.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
 
 퀘스트에 보상 정보가 없으면 UI 언어로 안내합니다. 입력된 보상 문구는 유지합니다.
 
@@ -450,7 +457,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 **연결 프로필·테마·출력 모드 설정 → 지도 열기·생성 → 장소·인물·퀘스트 확인 → 반영 또는 수첩 저장 → 필요할 때 탐색·검색·추적 → 새로고침·복원**
 
-설정과 지도 상태는 변경할 때 저장됩니다. 지도에서 확인만 한 정보는 RP에 들어가지 않으며, 직접 반영 방식을 선택한 항목만 다음 답변에 전달됩니다.
+지도 설정과 저장된 지도 데이터는 다시 열어도 유지됩니다. 지도에서 확인만 한 정보는 RP에 들어가지 않으며, 직접 반영 방식을 선택한 항목만 다음 답변에 전달됩니다.
 
 ---
 
@@ -478,11 +485,15 @@ Refreshing the full map or a single location saves the immediately preceding sta
 | **Around** | 밝은 배경, 장소 마커, 파란 현재 위치 표시를 사용하는 내비게이션 스타일 지도입니다. |
 
 <p align="center">
-  <a href="assets/readme/guides/shield.webp"><img src="assets/readme/guides/shield.webp" alt="기관 관제 지도 / S.H.I.E.L.D. Field Locator" width="640" /></a>
+  <a href="assets/readme/guides/shield.webp"><img src="assets/readme/guides/shield.webp" alt="S.H.I.E.L.D. 현장 위치 추적기" width="640" /></a>
+</p>
+
+<p align="center">
+  <a href="assets/readme/guides/around.webp"><img src="assets/readme/guides/around.webp" alt="Around 내비게이션 지도" width="640" /></a>
 </p>
 
 
-테마는 화면의 색·표식·버튼 이름을 바꿉니다. 어느 테마를 선택해도 지도 내용은 현재 RP와 캐릭터 정보의 세계·시대·장소를 기준으로 같은 구조에서 생성됩니다.
+테마에 따라 지도판 그림, 색, 마커와 버튼 이름이 달라집니다. 지도판 배경은 장식용입니다. 어느 테마든 장소와 위치 표시는 현재 RP와 캐릭터 정보를 바탕으로 구성합니다.
 
 ### 📦 출력 모드
 
@@ -535,7 +546,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ## 🗺️ 지도 열기
 
-확장 메뉴의 **지도**를 누른 뒤 선택한 테마의 활성화 버튼을 누릅니다.
+확장 메뉴의 **지도**를 누릅니다. 활성화 화면이 열리면 선택한 테마의 버튼을 누릅니다.
 
 - **Marauder's Map:** `I solemnly swear that I am up to no good.`
 - **S.H.I.E.L.D. Field Locator:** 새 지도는 `보안 인증 후 신호망 접속`, 저장된 지도가 있으면 `보안 인증 후 기록 복원`
@@ -554,7 +565,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 ## 📍 지도 화면
 
 <p align="center">
-  <a href="assets/readme/guides/board.webp"><img src="assets/readme/guides/board.webp" alt="지도판 사용법 / Map board" width="640" /></a>
+  <a href="assets/readme/guides/board.webp"><img src="assets/readme/guides/board.webp" alt="지도판과 장소 상세" width="640" /></a>
 </p>
 
 ### 지도판
@@ -567,20 +578,22 @@ Refreshing the full map or a single location saves the immediately preceding sta
 | **현재 위치 강조** | 주인공 두 사람의 실제 현재 위치입니다. 다른 장소를 눌러도 움직이지 않습니다. |
 | **선택 장소 강조** | 사용자가 지금 열어 본 장소입니다. 실제 현재 위치와 별도로 표시됩니다. |
 | **장소 옆 숫자** | 해당 장소에서 확인할 수 있는 퀘스트 수입니다. |
-| **👣 발자국 / 위치 신호 / 인물 말** | 지도에 포착된 인물의 이름과 현재 상태를 확인합니다. |
-| **떠 있는 이모지** | 탐색으로 새로 드러난 인물·동물·물건·편지·문·소포 등을 엽니다. |
-| **오른쪽 위 `🪄` / `📡` / `🔑`** | 현재 지도에 아직 표시되지 않은 것을 별도 요청으로 탐색합니다. |
+| **발자국 / 위치 신호 / 인물 표식** | 지도에 포착된 인물의 이름과 현재 상태를 확인합니다. |
+| **발견 이모지 표식** | 탐색으로 새로 드러난 인물·동물·물건·편지·문·소포 등을 엽니다. |
+| **오른쪽 위 탐색 버튼 (지팡이·안테나·돋보기)** | 현재 지도에 아직 표시되지 않은 것을 별도 요청으로 탐색합니다. |
 | **지도판 아래 핸들** | 위아래로 드래그해 지도판의 높이를 조절합니다. |
 
 Around에서는 RP의 현재 위치를 파란색으로 표시하고, 열어 본 장소에는 별도 테두리를 표시합니다. 기존 Bonbon Board 설정은 Around로 이전되며 지도, 수첩, 추적 기록은 그대로 이어집니다.
 
-지도 아래에서 인물과 발견 표시를 켜거나 끌 수 있습니다. **퀘스트**를 누르면 전체 목록이 열리고, **현재 위치**를 누르면 RP의 현재 위치가 선택됩니다. 장소 상세와 전체 목록에서 개별 퀘스트의 반영 방식을 선택할 수 있습니다.
+넓은 데스크톱 화면에서는 지도판 옆에 상세 정보가 표시됩니다. 좁거나 낮은 화면에서는 지도판 아래에 표시됩니다.
+
+지도 아래의 **인물**과 **발견**으로 각각의 표식을 켜거나 끌 수 있습니다. 표시만 바뀌며 AI를 호출하지 않습니다. **퀘스트**를 누르면 전체 목록이 열리고, **현재 위치**를 누르면 RP의 현재 위치가 선택됩니다. 장소 상세와 전체 목록에서 개별 퀘스트의 반영 방식을 선택할 수 있습니다.
 
 지도 위쪽에는 현재 구역, 시간대와 장면 요약이 표시됩니다. **S.H.I.E.L.D. Field Locator (MCU AU)**에서는 지도를 마지막으로 확인한 시각도 함께 표시됩니다.
 
 ### 상단 버튼
 
-현재 버튼은 Font Awesome 아이콘을 사용합니다. 아래는 각 버튼의 기능 이름이며, 이전 화면 예시의 이모지 버튼과 모양이 다를 수 있습니다.
+버튼은 Font Awesome 아이콘을 사용합니다. 아래는 각 버튼의 기능입니다.
 
 
 
@@ -609,7 +622,7 @@ Around에서는 RP의 현재 위치를 파란색으로 표시하고, 열어 본 
 
 장소 새로고침은 출력 모드와 관계없이 최대 6,500토큰의 본 요청을 사용하며, 해당 장소의 퀘스트는 0~1개를 목표로 다시 확인합니다. 새로고침한 장소의 이모지를 검수하는 최대 600토큰의 별도 선택 요청이 추가될 수 있습니다.
 
-`📓 반영`에서는 장소 전체와 퀘스트를 함께 반영하거나, 원하는 퀘스트만 따로 선택할 수 있습니다.
+장소 전체를 반영하려면 **반영**을 누릅니다. 연결된 퀘스트가 있으면 함께 반영할지 선택할 수 있습니다. 퀘스트 하나의 반영 방식을 바꾸려면 해당 카드의 버튼을 사용합니다.
 
 ---
 
@@ -625,7 +638,8 @@ Around에서는 RP의 현재 위치를 파란색으로 표시하고, 열어 본 
 퀘스트에는 다음 내용이 표시됩니다.
 
 - 퀘스트 내용과 현재 상황
-- 퀘스트가 연결된 장소
+- 퀘스트가 연결된 장소 (전체 목록에서 바로 열 수 있습니다)
+- 현재 반영·수집 상태
 - 진행하면서 확인할 수 있는 상황과 선택지
 - 실제 RP에서 사용할 수 있는 물건, 열쇠, 장비, 출입 권한, 약속, 도움이나 정보 등의 구체적인 예상 보상
 
@@ -635,7 +649,7 @@ Around에서는 RP의 현재 위치를 파란색으로 표시하고, 열어 본 
 
 ## 👣 인물 위치 신호
 
-지도 위의 발자국, 위치 신호 또는 인물 말을 누르면 해당 인물의 현재 상태를 확인합니다.
+지도 위의 발자국, 위치 신호 또는 인물 표식을 누르면 해당 인물의 현재 상태를 확인합니다.
 
 | 확인할 수 있는 내용 | 예시 |
 |---|---|
@@ -656,7 +670,7 @@ Around에서는 RP의 현재 위치를 파란색으로 표시하고, 열어 본 
 ## 🪄 반영 방식
 
 <p align="center">
-  <a href="assets/readme/guides/apply.webp"><img src="assets/readme/guides/apply.webp" alt="반영 방식 / Application modes" width="640" /></a>
+  <a href="assets/readme/guides/apply.webp"><img src="assets/readme/guides/apply.webp" alt="개별 퀘스트 반영 방식" width="640" /></a>
 </p>
 
 장소, 퀘스트, 인물, 발견과 검색 장소는 같은 방식으로 관리합니다.
@@ -675,10 +689,10 @@ Around에서는 RP의 현재 위치를 파란색으로 표시하고, 열어 본 
 
 ---
 
-## 🪄 Revelio / 📡 주변 상황 탐색 / 🔑 열쇠 카드
+## 🪄 Revelio / 📡 주변 상황 탐색 / 🔎 주변 탐색
 
 <p align="center">
-  <a href="assets/readme/guides/explore.webp"><img src="assets/readme/guides/explore.webp" alt="탐색·검색·수첩 / Discovery, search and notebook" width="640" /></a>
+  <a href="assets/readme/guides/explore.webp"><img src="assets/readme/guides/explore.webp" alt="탐색·검색·수첩" width="640" /></a>
 </p>
 
 새로 생성된 발견에는 **RP에서 확인 / 추정 / 소문** 근거 표시를 붙입니다. 최근 RP의 실제 내용과 근거가 연결되는 경우에만 '확인'으로 분류하고, AI가 이전에 생성한 지도 설명만으로 사실을 확정하지 않습니다. 표시와 근거 설명은 AI의 분류 결과이며 사실 보증이 아닙니다. 추정이나 소문을 RP에 반영하더라도 확정 사실로 취급하지 않도록 지시합니다.
@@ -814,7 +828,7 @@ Around에서는 RP의 현재 위치를 파란색으로 표시하고, 열어 본 
 | **현재 지도에 있는 인물 찾기 `🔎`** | 현재 위치 신호와 일치하는 상세 정보는 그대로 표시합니다. 상세 정보가 없거나 낡았거나 이름과 기본 위치만 있으면 상세 상태를 다시 생성합니다. |
 | **지도에 없는 인물 찾기 `🔎`** | 현재 RP를 읽어 인물의 위치와 행동을 별도로 찾습니다. |
 | **장소 찾기 `🔎`** | 입력한 조건과 현재 세계관에 맞는 장소를 생성합니다. |
-| **Revelio `🪄`·주변 상황 탐색 `📡`·열쇠 카드 `🔑`** | 지도에 아직 표시되지 않은 구체적인 대상과 변화를 별도 요청으로 생성합니다. |
+| **Revelio `🪄`·주변 상황 탐색 `📡`·주변 탐색 `🔎`** | 지도에 아직 표시되지 않은 구체적인 대상과 변화를 별도 요청으로 생성합니다. |
 | **현재 신호와 맞는 상세 정보가 없는 발자국·위치 신호 확인** | 이름과 기본 위치를 바탕으로 상세 상태를 생성해 저장합니다. 지도 신호가 달라지면 다시 요청할 수 있습니다. |
 | **추적 인물의 ‘지금 어디 있지?’** | 최근 RP를 읽어 해당 인물의 위치와 행동을 갱신합니다. |
 | **반영·수집·추적 설정 변경** | 저장 방식과 다음 답변 반영 여부만 갱신합니다. |
