@@ -182,7 +182,11 @@ async function renderTest(nextTheme) {
     q('[data-event-action="inject"]').click();
     assert(directAction === 'event:e:inject:location', 'quest action was not routed from location details');
     memory.managedItems.push({ sourceId: 'event:e', status: 'char_notice' });
-    const showsCharacterNotice = () => q('.mma-event-card.char_notice [data-event-action="char"][aria-pressed="true"]');
+    const showsCharacterNotice = () => {
+        const badge = q('.mma-event-card.char_notice .mma-event-title > span');
+        return badge && getComputedStyle(badge).display !== 'none'
+            && q('.mma-event-card.char_notice [data-event-action="char"][aria-pressed="true"]');
+    };
     renderLocationPanel('a',memory);
     assert(showsCharacterNotice(), 'location details do not present the saved character notice consistently');
     renderAllQuests(memory);

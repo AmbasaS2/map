@@ -4913,6 +4913,7 @@ button.mma-footstep:focus-visible em {
 }
 #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-side-panel .mma-event-card:last-child { border-bottom: 0; }
 #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-side-panel .mma-event-title > span { color: var(--map-accent); background: var(--map-active) !important; border: 0 !important; border-radius: 999px !important; }
+#mma-window.mma-theme-modern .mma-side-panel .mma-event-card .mma-event-title > span { display: inline-block; }
 #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-side-panel .mma-quest-place { color: var(--map-accent); border: 0 !important; background: none; padding: 4px 0; overflow-wrap: anywhere; text-align: start; cursor: pointer; }
 #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-side-panel .mma-quest-place:hover:not(:disabled) { text-decoration: underline; }
 #mma-window:is(.mma-theme-marauder, .mma-theme-modern, .mma-theme-around) .mma-side-panel .mma-place-person { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 1px 6px 1px 0; min-height: 34px; border: 0 !important; background: none; color: var(--map-accent); cursor: pointer; overflow-wrap: anywhere; text-align: start; }
