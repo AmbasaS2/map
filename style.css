@@ -1976,7 +1976,6 @@ button.mma-footstep:focus-visible em {
   min-height: 32px;
   padding: 6px 10px !important;
   margin-top: 6px;
-  font-size: 12px !important;
   line-height: 1.2 !important;
   white-space: nowrap;
   writing-mode: horizontal-tb !important;
@@ -2006,7 +2005,6 @@ button.mma-footstep:focus-visible em {
   height: auto !important;
   padding: 5px 8px !important;
   margin: 4px 0 0 !important;
-  font-size: 11.5px !important;
   line-height: 1.1 !important;
   white-space: nowrap !important;
   writing-mode: horizontal-tb !important;
@@ -2088,7 +2086,6 @@ button.mma-footstep:focus-visible em {
   gap: 5px !important;
   padding: 5px 9px !important;
   margin: 6px 0 0 !important;
-  font-size: 11px !important;
   line-height: 1.15 !important;
   white-space: nowrap !important;
   writing-mode: horizontal-tb !important;
@@ -2465,8 +2462,11 @@ button.mma-footstep:focus-visible em {
 
 #mma-settings-block textarea,
 #mma-settings-block button {
-  font-size: 12px !important;
   line-height: 1.3 !important;
+}
+
+#mma-settings-block textarea {
+  font-size: 12px !important;
 }
 
 #mma-settings-block .mma-debug-settings-button {
@@ -2485,7 +2485,6 @@ button.mma-footstep:focus-visible em {
   height: auto !important;
   padding: 5px 8px !important;
   margin: 4px 0 0 !important;
-  font-size: 11.5px !important;
   line-height: 1.1 !important;
   white-space: nowrap !important;
   writing-mode: horizontal-tb !important;
@@ -2525,7 +2524,6 @@ button.mma-footstep:focus-visible em {
   height: auto !important;
   padding: 4px 10px !important;
   margin: 0 !important;
-  font-size: 12px !important;
   line-height: 1.2 !important;
   white-space: nowrap !important;
   writing-mode: horizontal-tb !important;
@@ -2591,7 +2589,6 @@ button.mma-footstep:focus-visible em {
 #mma-settings-block #mma-clear-debug {
   min-height: 28px !important;
   padding: 5px 8px !important;
-  font-size: 11.5px !important;
   line-height: 1.1 !important;
 }
 
@@ -2924,7 +2921,6 @@ button.mma-footstep:focus-visible em {
   min-height: 28px !important;
   margin: 0 !important;
   padding: 5px 10px !important;
-  font-size: 12px !important;
   line-height: 1.2 !important;
   white-space: nowrap !important;
   writing-mode: horizontal-tb !important;
@@ -2938,7 +2934,6 @@ button.mma-footstep:focus-visible em {
   margin: 0 !important;
   padding: 5px 10px !important;
   min-height: 28px !important;
-  font-size: 12px !important;
 }
 
 /* v2.7.0: output mode shares the font row; debug stays on its own row. */

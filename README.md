@@ -13,7 +13,7 @@
 
 ## 📥 Installation and First Steps
 
-**Current version: 3.2.18.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
+**Current version: 3.2.19.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
 
 Quest cards display unavailable reward information in the interface language and keep authored reward text.
 

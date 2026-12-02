@@ -272,3 +272,10 @@ async function renderTest(nextTheme) {
         rmSync(dir, {recursive:true,force:true});
     }
 });
+
+test('extension settings buttons leave font size to the SillyTavern host', () => {
+    const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => /\.mma-debug-settings-button\b|#mma-reset-character-notebook\b|#mma-copy-debug\b|#mma-clear-debug\b|#mma-settings-block\s+button\b|\.mma-debug-actions\s+button\b/.test(selector));
+    assert.ok(rules.length > 10);
+    for (const [, selector, declarations] of rules) assert.doesNotMatch(declarations, /\bfont-size\s*:/, selector.trim());
+});
