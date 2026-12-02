@@ -13,7 +13,7 @@
 
 ## 📥 Installation and First Steps
 
-**Current version: 3.2.25.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
+**Current version: 3.2.26.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
 
 Quest cards display unavailable reward information in the interface language and keep authored reward text.
 
@@ -435,7 +435,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ## 📥 설치 및 처음 사용하기
 
-**현재 버전: 3.2.25.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
+**현재 버전: 3.2.26.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
 
 퀘스트에 보상 정보가 없으면 UI 언어로 안내합니다. 입력된 보상 문구는 유지합니다.
 

@@ -203,6 +203,45 @@ window.productionLayoutAudit = async (nextTheme, scale, dense) => {
         const failed=[];
         let cases=0;
         try {
+            // Board artwork may fill rectangular canvases, but its illustrations
+            // must retain a uniform coordinate scale at wide/tall aspect ratios.
+            const artPage=await instance.newPage({viewport:{width:800,height:1000}});
+            try {
+                const arts=Object.fromEntries(['marauder','shield','around'].map(theme=>[theme,readFileSync(new URL('./assets/map/'+theme+'.svg',import.meta.url),'utf8')]));
+                await artPage.setContent('<!doctype html><div id="art"></div>');
+                const artFailures=await artPage.evaluate(arts=>{
+                    const failures=[];
+                    const host=document.getElementById('art');
+                    for(const [width,height] of [[320,320],[720,340],[340,720],[1200,300]]) {
+                        for(const [theme,art] of Object.entries(arts)) {
+                            host.style.cssText='width:'+width+'px;height:'+height+'px';
+                            host.innerHTML=art;
+                            const svg=host.firstElementChild;
+                            svg.style.width='100%';svg.style.height='100%';
+                            const targets=theme==='around'?[svg.querySelector('rect')]:[...svg.querySelectorAll('[data-art]')].map(slot=>slot.firstElementChild);
+                            if(!targets.length)failures.push(theme+' missing responsive art');
+                            for(const target of targets) {
+                                const matrix=target?.getScreenCTM();
+                                if(!matrix||Math.abs(Math.hypot(matrix.a,matrix.b)-Math.hypot(matrix.c,matrix.d))>0.001)failures.push(theme+' distorted at '+width+'x'+height);
+                            }
+                        }
+                    }
+                    return failures;
+                },arts);
+                assert.deepEqual(artFailures,[]);
+                console.log('ART 12 theme/aspect combinations; failures []');
+                // Inspect the actual CSS-background path as well as the inline geometry.
+                await artPage.goto(pathToFileURL(html).href);
+                await artPage.evaluate(arts=>{
+                    document.body.innerHTML='';
+                    for(const theme of Object.keys(arts)) {
+                        const board=document.createElement('div');
+                        board.style.cssText='width:720px;height:340px;margin:6px;background: '+(theme==='shield'?'#0c202b':theme==='marauder'?'#f3e1bd':'#eaf0ef')+' url("assets/map/'+theme+'.svg") center/100% 100% no-repeat;';
+                        document.body.append(board);
+                    }
+                },arts);
+                if(process.env.MAP_TEST_ART_SCREENSHOT)await artPage.screenshot({path:process.env.MAP_TEST_ART_SCREENSHOT,fullPage:true,type:'jpeg',quality:65});
+            } finally {await artPage.close();}
             for(const width of [320,375,390,430,820,1440]) {
                 const page=await instance.newPage({viewport:{width,height:width>900?900:812}});
                 page.on('pageerror',e=>console.log('PAGE ERROR',e.message));
