@@ -141,6 +141,19 @@ window.productionLayoutAudit = async (nextTheme, scale, dense) => {
     const rects=[...root.querySelectorAll('.mma-node,.mma-footstep,.mma-discovery-marker,.mma-marker-group,.mma-map-home,.mma-map-discovery-trigger,#mma-map-resize-handle,.mma-map-caption,.mma-map-legend,.mma-tracked-route-legend')].filter(visible).map(e=>({name:e.className+' '+(e.dataset.id||e.dataset.footstepId||e.dataset.discoveryId||''),r:e.getBoundingClientRect()}));
     for(const {name,r} of rects){if(r.left<canvas.left-1||r.right>canvas.right+1||r.top<canvas.top-1||r.bottom>canvas.bottom+1)issues.push('board overflow '+name);}
     for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++){const a=rects[i],b=rects[j];if(Math.min(a.r.right,b.r.right)-Math.max(a.r.left,b.r.left)>1&&Math.min(a.r.bottom,b.r.bottom)-Math.max(a.r.top,b.r.top)>1)issues.push('overlap '+a.name+' / '+b.name);}
+    const toolbar=q('.mma-toolbar-actions');
+    const toolbarRect=toolbar.getBoundingClientRect();
+    const toolbarButtons=[...toolbar.querySelectorAll('button')].filter(visible);
+    if(innerWidth<=700) {
+        if(getComputedStyle(toolbar).justifyContent!=='flex-end')issues.push('toolbar not right-aligned');
+        if(toolbarButtons.length && Math.abs(toolbarButtons.at(-1).getBoundingClientRect().right-toolbarRect.right)>2)issues.push('toolbar right edge misaligned');
+        // Also check the optional route-control slot without changing map state.
+        const extra=toolbarButtons[0].cloneNode(true);extra.dataset.action='test-route-slot';
+        toolbar.insertBefore(extra,toolbarButtons[3]);
+        if(extra.getBoundingClientRect().left<win.left-1 || extra.getBoundingClientRect().right>win.right+1)issues.push('toolbar optional control clipped');
+        if(Math.abs(toolbarButtons.at(-1).getBoundingClientRect().right-toolbar.getBoundingClientRect().right)>2)issues.push('toolbar with route slot misaligned');
+        extra.remove();
+    }
     for(const e of root.querySelectorAll('.mma-toolbar button,.mma-map-filters button')){if(!visible(e))continue;const r=e.getBoundingClientRect();if(r.left<win.left-1||r.right>win.right+1)issues.push('toolbar/filter clipped '+e.dataset.action);}
     if(root.scrollWidth>root.clientWidth+2)issues.push('horizontal modal overflow '+root.scrollWidth+'/'+root.clientWidth);
     if(root.querySelectorAll('.mma-node').length!==memory.map.locations.length)issues.push('missing locations');

@@ -10976,7 +10976,7 @@ button.mma-footstep:focus-visible em {
     min-height:28px!important; padding:4px 8px!important; margin:0!important; font-size:12px!important; line-height:1.2!important; white-space:normal!important;
   }
   #mma-window .mma-toolbar .mma-top-right .mma-toolbar-actions {
-    grid-area:actions; display:flex!important; flex-wrap:wrap!important; justify-content:space-between!important; gap:2px!important;
+    grid-area:actions; display:flex!important; flex-wrap:wrap!important; justify-content:flex-end!important; gap:4px!important;
     width:100%!important; min-width:0!important;
   }
   #mma-window .mma-toolbar .mma-top-right .mma-toolbar-actions > button {
