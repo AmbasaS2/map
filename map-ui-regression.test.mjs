@@ -343,6 +343,20 @@ test('marker placement fits full rectangles and returns no position when crowded
     assert.equal(place({ x: 90, y: 67 }, size, [obstacle], [{ x: 90, y: 67 }], bounds), null);
 });
 
+test('markers can use an unobstructed gap between coarse grid points', () => {
+    const place = new Function(
+        part('function clampPositionValue(', 'function getMapMarkerCandidates(') + '\nreturn getFootstepPosition;')();
+    const size = { halfWidth: 15, halfHeight: 15 };
+    const anchor = { x: 50, y: 50 };
+    const occupied = [{ x: 30, y: 50, halfWidth: 30, halfHeight: 50 }];
+    const coarsePoints = [{ x: 60, y: 50 }, { x: 90, y: 50 }];
+    const bounds = { left: 0, top: 0, right: 100, bottom: 100 };
+    assert.equal(place(anchor, size, occupied, coarsePoints, bounds), null);
+    const target = place(anchor, size, occupied, coarsePoints, bounds, true);
+    assert.ok(target && target.x >= 75 && target.x <= 85);
+    assert.equal(target.y, 50);
+});
+
 test('Bonbon theme migration saves the display choice once and leaves all map data intact', () => {
     const notebook = { trackedPeople: { a: { name: 'Else' } }, managedItems: [{ id: 'quest' }] };
     const settings = { theme: 'bonbon', characterNotebooks: notebook };

@@ -7507,31 +7507,36 @@ function layoutMapMarkerElements(canvas, force) {
     mapMarkerPositions.set(canvas, positions.map(toPercent));
 
     const listKinds = new Set();
-    for (const marker of markers) {
-        const { node, halfHeight } = marker;
-        const anchor = anchors.get(node.dataset.locationId);
-        if (!anchor) continue;
-        let halfWidth = marker.halfWidth;
-        let target = getFootstepPosition(anchor, marker, occupied, candidates, bounds);
-        let compact = false;
-        const compactHalfWidth = 26;
-        if (!target && node.classList.contains('mma-footstep') && compactHalfWidth < halfWidth) {
-            target = getFootstepPosition(anchor, { halfWidth: compactHalfWidth, halfHeight }, occupied, candidates, bounds);
-            if (target) {
-                halfWidth = compactHalfWidth;
-                compact = true;
-            }
-        }
+    const compactWidth = 26;
+    const deferredFootsteps = [];
+    const placeMarker = (node, target, halfWidth, halfHeight, compact = false) => {
         node.classList.toggle('mma-marker-compact', compact);
         if (node.classList.contains('mma-marker-group') || !target) listKinds.add(node.dataset.markerKind);
         node.classList.toggle('mma-marker-unplaced', !target);
         if (!target) {
             node.tabIndex = -1;
-            continue;
+            return;
         }
         node.removeAttribute('tabindex');
         occupied.push({ ...target, halfWidth, halfHeight });
         setPosition(node, target);
+    };
+    for (const marker of markers) {
+        const { node, halfWidth, halfHeight } = marker;
+        const anchor = anchors.get(node.dataset.locationId);
+        if (!anchor) continue;
+        const discovery = node.classList.contains('mma-discovery-marker');
+        const target = getFootstepPosition(anchor, marker, occupied, candidates, bounds, discovery);
+        // Give discoveries a chance to fit before optional compact people fill the gaps.
+        if (!target && node.classList.contains('mma-footstep') && compactWidth < halfWidth) {
+            deferredFootsteps.push({ node, anchor, halfHeight });
+            continue;
+        }
+        placeMarker(node, target, halfWidth, halfHeight);
+    }
+    for (const { node, anchor, halfHeight } of deferredFootsteps) {
+        const target = getFootstepPosition(anchor, { halfWidth: compactWidth, halfHeight }, occupied, candidates, bounds, true);
+        placeMarker(node, target, compactWidth, halfHeight, Boolean(target));
     }
     mapMarkerListKinds.set(canvas, listKinds);
     syncMapMarkerListButton(canvas);
@@ -7932,7 +7937,7 @@ function hasFootstepCollision(x, y, occupiedPoints, minDistance = 10.5, halfWidt
     });
 }
 
-function getFootstepPosition(anchor, size, occupiedPoints, candidates, bounds) {
+function getFootstepPosition(anchor, size, occupiedPoints, candidates, bounds, checkEdges = false) {
     const { halfWidth, halfHeight } = size;
     const { left, right, top, bottom } = bounds;
     if (left + halfWidth > right - halfWidth || top + halfHeight > bottom - halfHeight) return null;
@@ -7945,14 +7950,31 @@ function getFootstepPosition(anchor, size, occupiedPoints, candidates, bounds) {
 
     let nearest = null;
     let bestDistance = Infinity;
-    for (const candidate of candidates) {
-        const dx = candidate.x - x;
-        const dy = candidate.y - y;
+    const tryPosition = (nextX, nextY) => {
+        const dx = nextX - x;
+        const dy = nextY - y;
         const distance = dx * dx + dy * dy;
-        if (distance < bestDistance && fits(candidate.x, candidate.y)) {
+        if (distance < bestDistance && fits(nextX, nextY)) {
             bestDistance = distance;
-            nearest = candidate;
+            nearest = { x: nextX, y: nextY };
         }
+    };
+    for (const candidate of candidates) tryPosition(candidate.x, candidate.y);
+    if (!nearest && checkEdges) {
+        // A gap can fit a marker even when none of the coarse grid points lie in it.
+        const xs = [x, left + halfWidth, right - halfWidth];
+        const ys = [y, top + halfHeight, bottom - halfHeight];
+        for (const point of occupiedPoints) {
+            const offsetX = halfWidth + (point.halfWidth || 0);
+            const offsetY = halfHeight + (point.halfHeight || 0);
+            for (const edge of [point.x - offsetX - 0.1, point.x + offsetX + 0.1]) {
+                if (edge >= xs[1] && edge <= xs[2]) xs.push(edge);
+            }
+            for (const edge of [point.y - offsetY - 0.1, point.y + offsetY + 0.1]) {
+                if (edge >= ys[1] && edge <= ys[2]) ys.push(edge);
+            }
+        }
+        for (const nextX of xs) for (const nextY of ys) tryPosition(nextX, nextY);
     }
     return nearest;
 }
