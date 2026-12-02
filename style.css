@@ -5519,6 +5519,12 @@ button.mma-footstep:focus-visible em {
 #mma-window #mma-map-canvas .mma-footstep em {
   max-width: clamp(66px, 26cqw, 136px) !important;
 }
+#mma-window #mma-map-canvas:not(.mma-map-measure-markers) .mma-footstep.mma-marker-compact {
+  box-sizing: border-box;
+  width: 44px;
+  justify-content: center;
+}
+#mma-window #mma-map-canvas:not(.mma-map-measure-markers) .mma-footstep.mma-marker-compact em { display: none; }
 #mma-window #mma-map-canvas .mma-marker-group {
   position: absolute;
   z-index: 4;

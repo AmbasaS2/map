@@ -7448,8 +7448,7 @@ function layoutMapMarkerElements(canvas, force) {
     if (!force && previousSize?.width === width && previousSize.height === height) return;
     mapMarkerSizes.set(canvas, { width, height });
 
-    const measureFiltered = !showMapPeople || !showMapDiscoveries;
-    if (measureFiltered) canvas.classList.add('mma-map-measure-markers');
+    canvas.classList.add('mma-map-measure-markers');
     const measureMarker = node => {
         const box = node.getBoundingClientRect();
         return { node, halfWidth: box.width / 2 + 4, halfHeight: box.height / 2 + 4 };
@@ -7465,7 +7464,7 @@ function layoutMapMarkerElements(canvas, force) {
             halfWidth: box.width / 2 + 4,
             halfHeight: box.height / 2 + 4,
         }));
-    if (measureFiltered) canvas.classList.remove('mma-map-measure-markers');
+    canvas.classList.remove('mma-map-measure-markers');
 
     const bounds = { left: 4, right: width - 4, top: 4, bottom: height - 4 };
     const preferred = getNodePositions(places.length);
@@ -7509,10 +7508,21 @@ function layoutMapMarkerElements(canvas, force) {
 
     const listKinds = new Set();
     for (const marker of markers) {
-        const { node, halfWidth, halfHeight } = marker;
+        const { node, halfHeight } = marker;
         const anchor = anchors.get(node.dataset.locationId);
         if (!anchor) continue;
-        const target = getFootstepPosition(anchor, marker, occupied, candidates, bounds);
+        let halfWidth = marker.halfWidth;
+        let target = getFootstepPosition(anchor, marker, occupied, candidates, bounds);
+        let compact = false;
+        const compactHalfWidth = 26;
+        if (!target && node.classList.contains('mma-footstep') && compactHalfWidth < halfWidth) {
+            target = getFootstepPosition(anchor, { halfWidth: compactHalfWidth, halfHeight }, occupied, candidates, bounds);
+            if (target) {
+                halfWidth = compactHalfWidth;
+                compact = true;
+            }
+        }
+        node.classList.toggle('mma-marker-compact', compact);
         if (node.classList.contains('mma-marker-group') || !target) listKinds.add(node.dataset.markerKind);
         node.classList.toggle('mma-marker-unplaced', !target);
         if (!target) {
@@ -7605,6 +7615,7 @@ function refreshMapCanvasMarkers(memory) {
         const label = fp.visibleName ? fp.label : '???';
         const title = `${label} — ${fp.status || ''}`;
         if (node.title !== title) node.title = title;
+        if (node.getAttribute('aria-label') !== title) node.setAttribute('aria-label', title);
         const name = node.querySelector('em');
         if (name && name.textContent !== label) {
             name.textContent = label;
@@ -7722,6 +7733,7 @@ function renderCanvas(memoryArg = null) {
                 marker.className = 'mma-footstep';
                 const label = item.visibleName ? item.label : '???';
                 marker.title = `${label} — ${item.status || ''}`;
+                marker.setAttribute('aria-label', marker.title);
                 marker.dataset.footstepId = item.id;
                 marker.innerHTML = `<span class="mma-person-mark" aria-hidden="true"></span><em>${escapeHtml(label)}</em>`;
             } else {
