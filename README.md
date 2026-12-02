@@ -5,11 +5,13 @@
 ---
 
 
-## 🎨 Map artwork
+## 🗺️ Map preview
 
 <p align="center">
-  <a href="assets/map/marauder.svg"><img src="assets/map/marauder.svg" alt="Marauder — board artwork" width="640" /></a>
+  <a href="assets/readme/guides/v3.2.26/preview.jpg"><img src="assets/readme/guides/v3.2.26/preview.jpg" alt="Marauder's Map 3.2.26 — desktop example" width="640" /></a>
 </p>
+
+The updated screenshots use the 3.2.26 interface rendered with illustrative roleplay data in Chromium; the contents and host fonts vary with your own chat and settings.
 
 ## 📥 Installation and First Steps
 
@@ -41,6 +43,10 @@ Settings and map state are saved whenever they change. Simply viewing informatio
 
 The settings below follow the order shown in the Extensions panel.
 
+<p align="center">
+  <a href="assets/readme/guides/v3.2.26/settings.jpg"><img src="assets/readme/guides/v3.2.26/settings.jpg" alt="Map extension settings" width="480" /></a>
+</p>
+
 ### 🌐 Language (Automatic)
 
 Map follows the language selected in SillyTavern User Settings without an extra setting. The interface supports Korean, English, Japanese, Simplified Chinese, Traditional Chinese, and Spanish; other UI locales fall back to English. Dynamic notices and errors follow the same setting; original API diagnostics remain in the debug log. New AI-generated descriptions use the selected SillyTavern language, while internal roleplay context remains in English as before. Already saved map descriptions are not translated retroactively; use the fresh-map button to regenerate them in the selected language. UI localization does not call an AI or translation service.
@@ -61,11 +67,11 @@ Choose the API used to generate map content.
 | **Around** | A clean, modern map-app theme with blue current-location highlighting and light map artwork. |
 
 <p align="center">
-  <a href="assets/map/shield.svg"><img src="assets/map/shield.svg" alt="S.H.I.E.L.D. — board artwork" width="640" /></a>
+  <a href="assets/readme/guides/v3.2.26/shield.jpg"><img src="assets/readme/guides/v3.2.26/shield.jpg" alt="S.H.I.E.L.D. Field Locator 3.2.26 — desktop example" width="640" /></a>
 </p>
 
 <p align="center">
-  <a href="assets/map/around.svg"><img src="assets/map/around.svg" alt="Around — board artwork" width="640" /></a>
+  <a href="assets/readme/guides/v3.2.26/around.jpg"><img src="assets/readme/guides/v3.2.26/around.jpg" alt="Around 3.2.26 — desktop example" width="640" /></a>
 </p>
 
 The former Bonbon setting migrates to Around without deleting the map or notebook. The theme changes the screen colors, markers, and button names. Regardless of theme, the map uses the same structure and generates its contents from the world, era, and locations established by the current roleplay and character information.
@@ -141,10 +147,14 @@ If you move to another chat or disable the extension, a late result from the pre
 
 ## 📍 Map Screen
 
-The older screenshots below are retained as examples of the location, exploration and notebook workflow; the current board artwork and controls are described above.
+On wide desktop windows, the map and location details sit side by side. On narrow or short windows, including mobile, the details appear below the board and can be reached by scrolling.
 
 <p align="center">
-  <a href="assets/readme/guides/board.webp"><img src="assets/readme/guides/board.webp" alt="지도판 사용법 / Map board" width="640" /></a>
+  <a href="assets/readme/guides/v3.2.26/board.jpg"><img src="assets/readme/guides/v3.2.26/board.jpg" alt="3.2.26 mobile map and details" width="360" /></a>
+</p>
+
+<p align="center">
+  <a href="assets/readme/guides/v3.2.26/wide.jpg"><img src="assets/readme/guides/v3.2.26/wide.jpg" alt="3.2.26 wide map — undistorted compass and decoration" width="640" /></a>
 </p>
 
 ### Map Board
@@ -162,7 +172,7 @@ The older screenshots below are retained as examples of the location, exploratio
 | **Upper-right `🪄` / `📡` / `⌕`** | Runs a separate request to explore things not yet shown on the current map. |
 | **Handle below the board** | Drag up or down to resize the map board's height. |
 
-The three themes use decorative local SVG map backgrounds; these do not depict actual roads or change RP geography. Locations retain the model-generated emoji and names, and use the original organic map anchors. Marker sizes and overlaps are measured when the layout changes. For unusually dense maps, extra markers that cannot fit remain accessible in the marker list.
+The three themes use decorative local SVG map backgrounds; these do not depict actual roads or change RP geography. The compass, architectural illustrations and radar retain their proportions when the board is resized. Around fills the board without stretching its artwork, so some edges may be cropped. Locations retain the model-generated emoji and names, and use the original organic map anchors. Marker sizes and overlaps are measured when the layout changes. For unusually dense maps, extra markers that cannot fit remain accessible in the marker list.
 
 **Controls below the board:** People and Discoveries toggle only their visibility; they do not change saved data or make AI requests. All Quests opens quests from all locations, including the location, details and reward. Current location returns to the current place without changing the RP. Quest cards include direct collection, injection and removal controls using the existing notebook rules.
 
@@ -170,7 +180,7 @@ The area, time, and scene summary appear above the map. **S.H.I.E.L.D. Field Loc
 
 ### Top Buttons
 
-Current controls use Font Awesome icons; the labels below describe their functions. Older screenshots may show the earlier emoji buttons.
+The Font Awesome action buttons are right-aligned below the scene summary, immediately above the map board. Their functions are listed in display order below.
 
 
 
@@ -205,6 +215,10 @@ Under `📓 반영` (Apply), you can apply the whole location together with its 
 
 ## ✨ Quests
 
+<p align="center">
+  <a href="assets/readme/guides/v3.2.26/quest-overview.jpg"><img src="assets/readme/guides/v3.2.26/quest-overview.jpg" alt="All quests — individual application actions" width="640" /></a>
+</p>
+
 Rather than rewriting what the two protagonists are already doing as a quest, Map mainly proposes events unfolding at other locations at the same time.
 
 - **Basic:** 3–4 independent quests at other locations + 0–1 external reaction caused by an earlier protagonist action
@@ -225,7 +239,7 @@ Quests do not start automatically in the roleplay. A quest is passed to the next
 
 ## 👣 Character Position Signals
 
-Select a footprint, position signal, or character piece on the map to check that character's current state.
+Select a footprint, position signal, or person marker on the map to check that character's current state.
 
 | Available information | Example |
 |---|---|
@@ -246,7 +260,11 @@ Select `👁 이후 동선 추적` (Track Later Movement) to add the character t
 ## 🪄 Application Modes
 
 <p align="center">
-  <a href="assets/readme/guides/apply.webp"><img src="assets/readme/guides/apply.webp" alt="반영 방식 / Application modes" width="640" /></a>
+  <a href="assets/readme/guides/v3.2.26/location-apply.jpg"><img src="assets/readme/guides/v3.2.26/location-apply.jpg" alt="Location and quest application modes" width="640" /></a>
+</p>
+
+<p align="center">
+  <a href="assets/readme/guides/v3.2.26/notebook-confirm.jpg"><img src="assets/readme/guides/v3.2.26/notebook-confirm.jpg" alt="Confirmation for saving to the notebook" width="640" /></a>
 </p>
 
 Locations, quests, characters, discoveries, and searched places are managed through the same set of actions.
@@ -265,10 +283,14 @@ Only information with a selected application mode is provided to subsequent AI r
 
 ---
 
-## 🪄 Revelio / 📡 Nearby Scan / 🔑 Key Card
+## 🪄 Revelio / 📡 Nearby Scan / ⌕ Explore Nearby
 
 <p align="center">
-  <a href="assets/readme/guides/explore.webp"><img src="assets/readme/guides/explore.webp" alt="탐색·검색·수첩 / Discovery, search and notebook" width="640" /></a>
+  <a href="assets/readme/guides/v3.2.26/discover-trigger.jpg"><img src="assets/readme/guides/v3.2.26/discover-trigger.jpg" alt="Revelio confirmation" width="640" /></a>
+</p>
+
+<p align="center">
+  <a href="assets/readme/guides/v3.2.26/discovery-detail.jpg"><img src="assets/readme/guides/v3.2.26/discovery-detail.jpg" alt="Discovery details and evidence level" width="640" /></a>
 </p>
 
 Newly generated discoveries carry an **Observed in RP / Inferred / Rumor** evidence tag. The 'observed' tag is used only when the supplied recent roleplay has a matching anchor; previous AI maps alone cannot confirm facts. The tag and supporting anchors are AI assessments, not proof. Inferred information and rumors stay explicitly uncertain even when you apply them.
@@ -404,7 +426,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 | **Find a person already on the current map `🔎`** | Reuses a detailed profile that still matches the current signal. If the profile is missing or outdated, or only a name and basic location exist, generates the detailed state again. |
 | **Find a person not on the map `🔎`** | Reads the current roleplay and separately searches for the character's location and activity. |
 | **Find a place `🔎`** | Generates places suited to the entered conditions and current setting. |
-| **Revelio `🪄`, Nearby Scan `📡`, or Key Card `🔑`** | Sends a separate request to generate concrete subjects and changes not yet shown on the map. |
+| **Revelio `🪄`, Nearby Scan `📡`, or Explore Nearby `⌕`** | Sends a separate request to generate concrete subjects and changes not yet shown on the map. |
 | **Open a footprint or position signal without a current matching profile** | Generates and saves the detailed state from the name and basic location. It may run again after the map signal changes. |
 | **Tracked character's ‘Where are they now?’** | Reads the recent roleplay and updates that character's location and activity. |
 | **Change an apply, collect, or tracking setting** | Updates only the storage state and whether the information is passed to subsequent responses. |
@@ -427,11 +449,13 @@ Refreshing the full map or a single location saves the immediately preceding sta
 ---
 
 
-## 🎨 지도 배경
+## 🗺️ 지도 화면 미리보기
 
 <p align="center">
-  <a href="assets/map/marauder.svg"><img src="assets/map/marauder.svg" alt="Marauder — board artwork" width="640" /></a>
+  <a href="assets/readme/guides/v3.2.26/preview.jpg"><img src="assets/readme/guides/v3.2.26/preview.jpg" alt="Marauder's Map 3.2.26 — desktop example" width="640" /></a>
 </p>
+
+새 화면은 3.2.26의 실제 UI를 예시 RP 데이터로 Chromium에서 렌더링한 것입니다. 실제 지도 내용과 글꼴은 사용 중인 채팅 및 실리태번 설정에 따라 달라집니다.
 
 ## 📥 설치 및 처음 사용하기
 
@@ -463,6 +487,10 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 아래 설명은 확장 관리에 표시되는 순서와 같습니다.
 
+<p align="center">
+  <a href="assets/readme/guides/v3.2.26/settings.jpg"><img src="assets/readme/guides/v3.2.26/settings.jpg" alt="지도 확장 설정" width="480" /></a>
+</p>
+
 ### 🌐 언어 (자동)
 
 지도는 별도의 언어 설정 없이 실리태번 사용자 설정에서 선택한 언어를 따릅니다. 한국어, 영어, 일본어, 중국어 간체·번체, 스페인어 UI를 지원하며 그 외 언어는 영어로 표시됩니다. 동적 알림과 오류 안내도 같은 설정을 따르고 원본 API 오류는 디버그 로그에 남습니다. 새로 생성하는 지도 설명과 인물·장소 정보는 실리태번에서 선택한 언어로 요청하지만, 롤플레이 반영용 내부 문맥은 기존처럼 영어로 유지합니다. 이미 저장된 지도 내용은 자동 번역되지 않으므로 선택한 언어로 처음부터 새로 만들려면 새 지도 생성 버튼을 사용해 주세요. 화면 번역은 별도 AI 호출이나 번역 서비스 비용을 사용하지 않습니다.
@@ -483,11 +511,11 @@ Refreshing the full map or a single location saves the immediately preceding sta
 | **Around** | 밝은 지도 앱 스타일의 테마입니다. 현재 위치는 파란색으로 강조합니다. |
 
 <p align="center">
-  <a href="assets/map/shield.svg"><img src="assets/map/shield.svg" alt="S.H.I.E.L.D. — board artwork" width="640" /></a>
+  <a href="assets/readme/guides/v3.2.26/shield.jpg"><img src="assets/readme/guides/v3.2.26/shield.jpg" alt="S.H.I.E.L.D. Field Locator 3.2.26 — desktop example" width="640" /></a>
 </p>
 
 <p align="center">
-  <a href="assets/map/around.svg"><img src="assets/map/around.svg" alt="Around — board artwork" width="640" /></a>
+  <a href="assets/readme/guides/v3.2.26/around.jpg"><img src="assets/readme/guides/v3.2.26/around.jpg" alt="Around 3.2.26 — desktop example" width="640" /></a>
 </p>
 
 기존 봉봉보드 설정은 지도와 수첩을 지우지 않고 Around로 이전됩니다. 테마는 화면의 색·표식·버튼 이름을 바꿉니다. 어느 테마를 선택해도 지도 내용은 현재 RP와 캐릭터 정보의 세계·시대·장소를 기준으로 같은 구조에서 생성됩니다.
@@ -561,10 +589,14 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ## 📍 지도 화면
 
-아래 기존 스크린샷은 장소·탐색·수첩 사용 흐름의 예시입니다. 현재 지도 배경과 버튼 구성은 위 테마 설명 및 아래 버튼 설명을 기준으로 합니다.
+넓은 데스크톱 창에서는 지도와 장소 상세 정보가 나란히 표시됩니다. 모바일이나 좁고 낮은 창에서는 지도판 아래에 상세 정보가 표시되며, 스크롤해 확인할 수 있습니다.
 
 <p align="center">
-  <a href="assets/readme/guides/board.webp"><img src="assets/readme/guides/board.webp" alt="지도판 사용법 / Map board" width="640" /></a>
+  <a href="assets/readme/guides/v3.2.26/board.jpg"><img src="assets/readme/guides/v3.2.26/board.jpg" alt="3.2.26 mobile map and details" width="360" /></a>
+</p>
+
+<p align="center">
+  <a href="assets/readme/guides/v3.2.26/wide.jpg"><img src="assets/readme/guides/v3.2.26/wide.jpg" alt="3.2.26 wide map — undistorted compass and decoration" width="640" /></a>
 </p>
 
 ### 지도판
@@ -582,7 +614,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 | **오른쪽 위 `🪄` / `📡` / `⌕`** | 현재 지도에 아직 표시되지 않은 것을 별도 요청으로 탐색합니다. |
 | **지도판 아래 핸들** | 위아래로 드래그해 지도판의 높이를 조절합니다. |
 
-세 테마는 각자의 장식용 SVG 지도 배경을 사용합니다. 배경은 실제 도로나 RP 지리를 뜻하지 않습니다. 장소는 모델이 만든 이모지와 이름, 기존의 자유로운 지도 좌표 흐름을 유지합니다. 화면 배치가 달라질 때 표식 크기와 충돌을 확인하며, 매우 밀집해 공간에 들어가지 않는 표식은 표식 목록에서 열 수 있습니다.
+세 테마는 각자의 장식용 SVG 지도 배경을 사용합니다. 배경은 실제 도로나 RP 지리를 뜻하지 않습니다. 지도판 크기가 바뀌어도 나침반·건축 삽화와 레이더는 원래 비율을 유지합니다. Around는 배경을 비율에 맞게 채우므로 화면에 따라 가장자리 일부가 잘릴 수 있습니다. 장소는 모델이 만든 이모지와 이름, 기존의 자유로운 지도 좌표 흐름을 유지합니다. 화면 배치가 달라질 때 표식 크기와 충돌을 확인하며, 매우 밀집해 공간에 들어가지 않는 표식은 표식 목록에서 열 수 있습니다.
 
 **지도판 아래 버튼:** 인물·발견은 각 표식의 표시만 전환하며 저장 데이터나 AI 호출은 바꾸지 않습니다. 전체 퀘스트는 장소별 퀘스트와 상세·보상을 모아 보고 해당 장소로 이동합니다. 현재 위치 버튼은 RP 위치를 바꾸지 않고 실제 현재 장소의 상세 화면으로 돌아갑니다. 퀘스트 카드에서 기존 수첩 규칙에 따라 개별 수집·반영·해제가 가능합니다.
 
@@ -590,7 +622,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ### 상단 버튼
 
-현재 버튼은 Font Awesome 아이콘을 사용합니다. 아래는 각 버튼의 기능 이름이며, 이전 화면 예시의 이모지 버튼과 모양이 다를 수 있습니다.
+Font Awesome 조작 버튼은 장면 설명 아래, 지도판 바로 위에 우측 정렬되어 있습니다. 아래는 표시 순서에 따른 기능입니다.
 
 
 
@@ -625,6 +657,10 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ## ✨ 퀘스트
 
+<p align="center">
+  <a href="assets/readme/guides/v3.2.26/quest-overview.jpg"><img src="assets/readme/guides/v3.2.26/quest-overview.jpg" alt="전체 퀘스트와 개별 반영" width="640" /></a>
+</p>
+
 지도는 주인공 두 사람이 지금 하고 있는 일을 퀘스트로 다시 적는 대신, 같은 시각 다른 장소에서 진행 중인 사건을 중심으로 제안합니다.
 
 - **기본:** 다른 장소의 독립 퀘스트 3~4개 + 주인공의 이전 행동에서 생긴 외부 반응 0~1개
@@ -645,7 +681,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ## 👣 인물 위치 신호
 
-지도 위의 발자국, 위치 신호 또는 인물 말을 누르면 해당 인물의 현재 상태를 확인합니다.
+지도 위의 발자국, 위치 신호 또는 인물 표식을 누르면 해당 인물의 현재 상태를 확인합니다.
 
 | 확인할 수 있는 내용 | 예시 |
 |---|---|
@@ -666,7 +702,11 @@ Refreshing the full map or a single location saves the immediately preceding sta
 ## 🪄 반영 방식
 
 <p align="center">
-  <a href="assets/readme/guides/apply.webp"><img src="assets/readme/guides/apply.webp" alt="반영 방식 / Application modes" width="640" /></a>
+  <a href="assets/readme/guides/v3.2.26/location-apply.jpg"><img src="assets/readme/guides/v3.2.26/location-apply.jpg" alt="Location and quest application modes" width="640" /></a>
+</p>
+
+<p align="center">
+  <a href="assets/readme/guides/v3.2.26/notebook-confirm.jpg"><img src="assets/readme/guides/v3.2.26/notebook-confirm.jpg" alt="Confirmation for saving to the notebook" width="640" /></a>
 </p>
 
 장소, 퀘스트, 인물, 발견과 검색 장소는 같은 방식으로 관리합니다.
@@ -685,10 +725,14 @@ Refreshing the full map or a single location saves the immediately preceding sta
 
 ---
 
-## 🪄 Revelio / 📡 주변 상황 탐색 / 🔑 열쇠 카드
+## 🪄 Revelio / 📡 주변 상황 탐색 / ⌕ 주변 탐색
 
 <p align="center">
-  <a href="assets/readme/guides/explore.webp"><img src="assets/readme/guides/explore.webp" alt="탐색·검색·수첩 / Discovery, search and notebook" width="640" /></a>
+  <a href="assets/readme/guides/v3.2.26/discover-trigger.jpg"><img src="assets/readme/guides/v3.2.26/discover-trigger.jpg" alt="Revelio confirmation" width="640" /></a>
+</p>
+
+<p align="center">
+  <a href="assets/readme/guides/v3.2.26/discovery-detail.jpg"><img src="assets/readme/guides/v3.2.26/discovery-detail.jpg" alt="Discovery details and evidence level" width="640" /></a>
 </p>
 
 새로 생성된 발견에는 **RP에서 확인 / 추정 / 소문** 근거 표시를 붙입니다. 최근 RP의 실제 내용과 근거가 연결되는 경우에만 '확인'으로 분류하고, AI가 이전에 생성한 지도 설명만으로 사실을 확정하지 않습니다. 표시와 근거 설명은 AI의 분류 결과이며 사실 보증이 아닙니다. 추정이나 소문을 RP에 반영하더라도 확정 사실로 취급하지 않도록 지시합니다.
@@ -824,7 +868,7 @@ Refreshing the full map or a single location saves the immediately preceding sta
 | **현재 지도에 있는 인물 찾기 `🔎`** | 현재 위치 신호와 일치하는 상세 정보는 그대로 표시합니다. 상세 정보가 없거나 낡았거나 이름과 기본 위치만 있으면 상세 상태를 다시 생성합니다. |
 | **지도에 없는 인물 찾기 `🔎`** | 현재 RP를 읽어 인물의 위치와 행동을 별도로 찾습니다. |
 | **장소 찾기 `🔎`** | 입력한 조건과 현재 세계관에 맞는 장소를 생성합니다. |
-| **Revelio `🪄`·주변 상황 탐색 `📡`·열쇠 카드 `🔑`** | 지도에 아직 표시되지 않은 구체적인 대상과 변화를 별도 요청으로 생성합니다. |
+| **Revelio `🪄`·주변 상황 탐색 `📡`·주변 탐색 `⌕`** | 지도에 아직 표시되지 않은 구체적인 대상과 변화를 별도 요청으로 생성합니다. |
 | **현재 신호와 맞는 상세 정보가 없는 발자국·위치 신호 확인** | 이름과 기본 위치를 바탕으로 상세 상태를 생성해 저장합니다. 지도 신호가 달라지면 다시 요청할 수 있습니다. |
 | **추적 인물의 ‘지금 어디 있지?’** | 최근 RP를 읽어 해당 인물의 위치와 행동을 갱신합니다. |
 | **반영·수집·추적 설정 변경** | 저장 방식과 다음 답변 반영 여부만 갱신합니다. |
