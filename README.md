@@ -1,886 +1,770 @@
+[English](#-map) | [한국어](#-지도)
+
 # 🗺️ Map
 
-**Map is a SillyTavern extension that reads the current roleplay and organizes locations, character positions, quests, and discoveries on an interactive map.**
+**Install Map**
+
+[GitHub download](https://github.com/AmbasaS2/map)
+
+```txt
+https://github.com/AmbasaS2/map
+```
+
+## Who is this extension for? ✍️(◔◡◔)
+
+- 🗺️ Anyone who wants to see nearby places and characters in the current RP scene on a map
+- ✨ Anyone who wants to discover nearby events or quests
+- 📓 Anyone who wants to apply only the information they like to the RP or collect it in a notebook
+
+<b>Map generates information about nearby places and people based on the current location of your character and persona.</b><br />See what is happening in nearby places at the same time,<br />where people are and why they are there,<br />and which events you can take part in, all at once.
+
+<b>You can apply the generated quests, events, and other information to your RP.<br />Only the items you explicitly apply enter the RP.</b>
+
+## ⚡ Quick start
+
+<b>Just once:</b> Extensions → Map<br />Choose a connection profile (Main API or a separate profile), theme, and output mode.
+
+<b>Everyday use:</b> RP → Open or generate the map<br />Check places, people, and quests, then apply only what you like or collect it in the notebook.
+
+Explore, search, and track when you need to! Information stored only in the notebook does not enter the RP.
+
+![Explore the world around your RP](assets/readme/guide/en/mobile-map-intro.webp)
+
+[View original screen](assets/readme/guide/en/full/preview.webp)
 
 ---
 
+## 📖 User guide
 
-## 🗺️ Map preview
+![Extension settings](assets/readme/guide/en/map-guide-n02.webp)
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/preview.jpg"><img src="assets/readme/guides/v3.2.26/preview.jpg" alt="Marauder's Map 3.2.26 — desktop example" width="640" /></a>
-</p>
+### 1. Set up the extension first
 
-The updated screenshots use the 3.2.26 interface rendered with illustrative roleplay data in Chromium; the contents and host fonts vary with your own chat and settings.
+Before opening the map, go to <b>Extensions → Map</b> and choose your connection profile, theme, and output mode!
 
-## 📥 Installation and First Steps
+Change the font size and use the debug log when needed.<br />The explanations below follow the order of the actual settings screen.
 
-**Current version: 3.2.26.** Requires SillyTavern 1.17.0 or newer (extension lifecycle hooks).
+The map UI automatically follows the <b>SillyTavern display language</b>, with no separate language selector.
 
-Quest cards display unavailable reward information in the interface language and keep authored reward text.
+#### Connection profile
 
-The restore button is available only when the current chat has a previous map to restore.
+Choose <b>Main API</b> to use the currently active connection.<br />Choose a separate profile to send only map-related requests through that connection.
 
-1. In SillyTavern, open **Extensions → Install extension** (sometimes under extension management).
-2. Paste `https://github.com/AmbasaS2/map`, install, and reload the page.
-3. In **Extensions → Map**, choose the main API or a dedicated connection profile, a theme, and an output mode.
-4. Open a character chat and continue RP. Open the map to generate or restore the current chat's map. Opening information does not automatically apply it to the RP; choose an application mode when needed.
+#### Map themes
 
-**Everyday use:** Read locations, people and quests; apply only the information you want, or save it to the notebook without injecting it. Explore, search and track when needed. Font size, debug logs and data cleanup are optional.
+**Marauder's Map (HP AU)**
 
+A magical map with folded parchment, delicate ink decorations, ribbon-style place names, and footprints.
 
-## 🧭 How to Use
+![Marauder's Map](assets/readme/guide/en/mobile-map-marauders.webp)
 
+[View full screen](assets/readme/guide/en/full/preview.webp)
 
+**S.H.I.E.L.D. (MCU AU)**
 
-**Choose a connection profile, theme, and output mode → open or generate the map → review locations, characters, and quests → apply them to the roleplay or save them to the notebook → explore, search, and track when needed → refresh or restore**
+A dark command terminal with a grid, radar, and teal signals that show where places and people are.
 
-Settings and map state are saved whenever they change. Simply viewing information on the map does not add it to the roleplay. Only items for which you choose an apply mode are passed to subsequent responses.
+![S.H.I.E.L.D. Field Locator](assets/readme/guide/en/mobile-map-shield.webp)
 
----
+[View full screen](assets/readme/guide/en/full/shield.webp)
 
-## ⚙️ Extension Settings
+**Around**
 
-The settings below follow the order shown in the Extensions panel.
+A navigation-style map with a bright background, clean place markers, and a blue current-location marker.<br />Existing Bonbon Board settings migrate to Around.<br />Your map, notebook, and tracking records carry over.
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/settings.jpg"><img src="assets/readme/guides/v3.2.26/settings.jpg" alt="Map extension settings" width="480" /></a>
-</p>
+![Around](assets/readme/guide/en/mobile-map-around.webp)
 
-### 🌐 Language (Automatic)
+[View full screen](assets/readme/guide/en/full/around.webp)
 
-Map follows the language selected in SillyTavern User Settings without an extra setting. The interface supports Korean, English, Japanese, Simplified Chinese, Traditional Chinese, and Spanish; other UI locales fall back to English. Dynamic notices and errors follow the same setting; original API diagnostics remain in the debug log. New AI-generated descriptions use the selected SillyTavern language, while internal roleplay context remains in English as before. Already saved map descriptions are not translated retroactively; use the fresh-map button to regenerate them in the selected language. UI localization does not call an AI or translation service.
+Each theme uses its own default map board.<br />The model generates the emojis used to mark places.
 
-### 🔌 Connection Profile
+Whichever theme you choose, the map content follows the world and era of your current RP.
 
-Choose the API used to generate map content.
+![Map extension settings](assets/readme/guide/en/mobile-map-settings.webp)
 
-- **Main API** — Uses the connection currently active in SillyTavern.
-- **Separate connection profile** — Uses a profile saved in Connection Manager exclusively for Map. Opening the settings or accessing the selector refreshes the list without reloading. If the saved profile is missing, Map retains the selection rather than switching to the main API.
+[View original screen](assets/readme/guide/en/full/settings.webp)
 
-### 🪄 Map Theme
+#### Output mode
 
-| Theme | Description |
-|---|---|
-| **Marauder's Map (HP AU)** | A magical-map theme drawn in parchment, ink, and footprints. It also suits fantasy AUs and medieval settings. |
-| **S.H.I.E.L.D. Field Locator (MCU AU)** | An MCU AU theme that displays locations and character position signals like an agency control terminal from the Winter Soldier era. |
-| **Around** | A clean, modern map-app theme with blue current-location highlighting and light map artwork. |
+**Basic**
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/shield.jpg"><img src="assets/readme/guides/v3.2.26/shield.jpg" alt="S.H.I.E.L.D. Field Locator 3.2.26 — desktop example" width="640" /></a>
-</p>
+Generates 6\~9 locations and 3\~5 quests with detailed descriptions.<br />The maximum output for a full map is 8,000 tokens.<br />+ Revelio, Nearby Scan, Explore nearby: up to 5,000 tokens<br />Find person: up to 2,500 tokens<br /><br />These are maximum output limits per request, not actual usage. Usage depends on the scene and model.
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/around.jpg"><img src="assets/readme/guides/v3.2.26/around.jpg" alt="Around 3.2.26 — desktop example" width="640" /></a>
-</p>
+**Saver**
 
-The former Bonbon setting migrates to Around without deleting the map or notebook. The theme changes the screen colors, markers, and button names. Regardless of theme, the map uses the same structure and generates its contents from the world, era, and locations established by the current roleplay and character information.
+Reduces the map to 4\~7 locations and 2\~3 quests, with shorter location descriptions.<br />The maximum output for a full map is 4,000 tokens.<br />+ Revelio, Nearby Scan, Explore nearby: up to 2,500 tokens<br />Find person: up to 1,500 tokens<br /><br />These are maximum output limits per request.<br />Actual usage depends on the scene and model.
 
-### 📦 Output Mode
+Saver mode uses the same criteria for people and footprints at each location.<br />If the output is too long or the cost is a concern, start with Saver!
 
-Choose how much content the map may generate.
+**Why does Map generate so much output?**
 
-| Mode | Full-map main-request limit | Target content |
-|---|---:|---|
-| **Basic** | Up to 8,000 tokens | 6–9 locations, 3–5 quests |
-| **Saver** | Up to 4,000 tokens | 4–7 locations, 2–3 quests |
+Rather than creating each place and person separately, this extension builds them together.<br />That keeps the information about where people are, why they are there, and what is happening at each place at the same time logically consistent.
 
-The map does not summarize only the single location mentioned in the latest message. One request lays out several locations together and coordinates where each character is, why they are there, what is happening at each location, and how the footsteps and quests connect. The relatively large output allowance helps reduce contradictions that can occur when locations and characters are generated separately.
+The displayed token counts are <b>maximum output limits per request</b>, not actual usage.<br />Actual output depends on RP length, the number of people, scene complexity, and the model.
 
-Saver mode keeps the location-specific rules for characters and footsteps while reducing the number of locations and the amount of detail. The token numbers in the table are maximum output limits for the full-map main request, not target lengths or total limits for every request the feature may send. Actual usage varies with the roleplay length, number of characters, scene complexity, and model used.
+#### Map font size
 
-A full-map request reads the 10 most recent messages. Both modes request a target of 6–10 footprints or position signals. Invalid results are excluded and a partially valid map is still saved, so the location, quest, and signal counts are target ranges rather than guaranteed minimums.
+Adjust the text on the map from 10\~24 px.<br />The default is 13 px, and the same scale is used for all three themes.<br />Ordinary text inherits the current SillyTavern font.<br />The Marauder's Map title, spell, and close button retain their own serif font.
 
-If the generated roster is too small or not distributed across enough locations, a separate footprint-completion request of up to 1,600 tokens may run. A separate optional review of location emojis may also use up to 600 tokens.
+#### Debug log
 
-If a structured-output call through the Main API fails, the extension may retry it once with explicit JSON instructions under the same per-request limit.
-
-For a separate connection profile, one full-map generation shares its activated-lorebook scan with any roster-completion call. The optional emoji-only review skips a redundant lorebook scan. World Info budget settings still apply and can still produce an ordinary budget warning.
-
-### 🔤 Font Size
-
-Adjust map text from 10 to 24 px. The default is 13 px, and all three themes use the same font-size scale.
-
-Ordinary map text inherits the current SillyTavern theme font. Marauder’s Map preserves the original serif title, spell and close button; all themes keep the same map text-size setting.
-
-### 🧹 Shared Map Data Cleanup
-
-Select **🧹 공용 지도 데이터 정리** to choose one character whose character-shared map data should be cleared. The selector lists characters with saved shared data, places the current character first, and also displays unmatched saved entries so that they can be removed deliberately.
-
-Cleanup deletes only the selected character's shared data:
-
-- notebook entries and roleplay-application settings
-- saved footstep details
-- tracked characters and their movement history
-- collected and uncollected place recommendations
-- person-search records
-
-It does **not** delete any chat's current map, one-step previous map, saved selected-location or generation metadata, current discovery markers, or discovery history. Connection-profile, theme, output-mode, and font-size settings also remain unchanged. The current map can therefore remain visible after cleanup, but cleared notebook items, applied context, saved footstep details, tracking data, recommendations, and person-search history will no longer carry across that character's chats.
-
-If the current character is selected, any in-progress map operation is cancelled and the cleared roleplay context is removed from the active extension prompt immediately.
-
-If the same SillyTavern data is open on another device, close or refresh it before running cleanup.
-
-### 🐞 Debug Log
-
-When map generation or saving does not work correctly, view up to 40 of the most recent request records from the current page. The display also includes the settings, current map state, and search state, and it can be copied or cleared. Debug logs are not stored in browser storage and disappear on refresh.
+When map generation or saving does not work properly, you can view and copy recent request logs.<br />Up to 40 entries are kept on the current page and disappear when you reload it.<br />If you encounter an error, please share the log with me.<br />Before sharing, check that it contains no private conversation content or personal information.
 
 ---
 
-## 🗺️ Opening the Map
+### 2. Open the map
 
-Select **Map** in the Extensions menu, then use the activation button for the chosen theme.
+Select <b>Map</b> in the Extensions menu.<br />When the opening screen appears, press the button for your chosen theme.
 
-- **Marauder's Map:** `I solemnly swear that I am up to no good.`
-- **S.H.I.E.L.D. Field Locator:** `보안 인증 후 신호망 접속` (Connect After Security Authentication) for a new map, or `보안 인증 후 기록 복원` (Restore Record After Security Authentication) when a map is already saved
-- **Around:** Open the map (지도 열기)
+**Marauder's Map**
 
-- If the current chat already has a saved map, the existing map opens again.
-- If there is no saved map, the extension reads the recent roleplay and creates a new one.
-- The current map and one-step previous map are saved per chat.
+Cast the spell to unfold the map.
 
-**Mischief Managed.** or `×` closes the map window. Closing only the window while generation is in progress does not stop the request; the finished result is saved to the same chat.
+**S.H.I.E.L.D. Field Locator**
 
-If you move to another chat or disable the extension, a late result from the previous chat is cancelled so that it cannot be saved into the current map.
+For a new map, press <b>Authenticate and connect</b>. For a saved map, press <b>Authenticate and restore records</b>.
 
----
+**Around**
 
-## 📍 Map Screen
+Press <b>Open map</b>.
 
-On wide desktop windows, the map and location details sit side by side. On narrow or short windows, including mobile, the details appear below the board and can be reached by scrolling.
-
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/board.jpg"><img src="assets/readme/guides/v3.2.26/board.jpg" alt="3.2.26 mobile map and details" width="360" /></a>
-</p>
-
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/wide.jpg"><img src="assets/readme/guides/v3.2.26/wide.jpg" alt="3.2.26 wide map — undistorted compass and decoration" width="640" /></a>
-</p>
-
-### Map Board
-
-
-
-| Display | Function |
-|---|---|
-| **Location node** | Opens the location's current atmosphere, nearby characters, and quests. |
-| **Current-location highlight** | Shows the actual current location of the two protagonists. It does not move when another location is selected. |
-| **Selected-location highlight** | Shows the location currently opened by the user, separately from the actual current location. |
-| **Number beside a location** | Shows how many quests can be checked at that location. |
-| **👣 Footprint / position signal / person marker** | Opens the detected character's name and current status. |
-| **Floating emoji** | Opens a person, animal, object, letter, door, package, or other item revealed through exploration. |
-| **Upper-right `🪄` / `📡` / `⌕`** | Runs a separate request to explore things not yet shown on the current map. |
-| **Handle below the board** | Drag up or down to resize the map board's height. |
-
-The three themes use decorative local SVG map backgrounds; these do not depict actual roads or change RP geography. The compass, architectural illustrations and radar retain their proportions when the board is resized. Around fills the board without stretching its artwork, so some edges may be cropped. Locations retain the model-generated emoji and names, and use the original organic map anchors. Marker sizes and overlaps are measured when the layout changes. For unusually dense maps, extra markers that cannot fit remain accessible in the marker list.
-
-**Controls below the board:** People and Discoveries toggle only their visibility; they do not change saved data or make AI requests. All Quests opens quests from all locations, including the location, details and reward. Current location returns to the current place without changing the RP. Quest cards include direct collection, injection and removal controls using the existing notebook rules.
-
-The area, time, and scene summary appear above the map. **S.H.I.E.L.D. Field Locator (MCU AU)** also shows when the map was last checked.
-
-### Top Buttons
-
-The Font Awesome action buttons are right-aligned below the scene summary, immediately above the map board. Their functions are listed in display order below.
-
-
-
-| Button | Function |
-|---|---|
-| **Continue map (circular arrows)** | Continues the existing map using recent roleplay. Matching locations, characters and quests retain their identities; new events are not automatically canon. The pre-refresh map is saved as the previous map. |
-| **Fresh map (file with plus)** | Starts a fresh map after confirmation. Notebook entries and previously applied context remain; the previous map can still be restored once. |
-| **Restore previous (return arrow)** | Restores the map from immediately before the full-map or single-location refresh. The restore can be used only once. |
-| **Search (magnifying glass)** | Finds a character's location or searches for places suited to the current roleplay. |
-| **Notebook (book)** | Opens the notebook for managing applied or collected information and tracked characters. |
-| **Map memory (brain)** | Shows the current map and location, locations, quests, application states, discovery count, and saved and active applied-item counts. |
+- If the current chat already has a saved map, it opens as it is.
+- A new map is generated from recent RP only when no saved map exists.
+- Closing the map window does not stop generation already in progress.
+- If you switch chats or disable the extension during generation, the request is cancelled so that a late result cannot be saved to another chat.
 
 ---
 
-## 🏛️ Locations
+### 3. Look around the map board
 
-Select a location node to open its details.
+The current area, time of day, and scene summary appear at the top of the map.<br />S.H.I.E.L.D. also displays the last-checked time.<br />In a wide desktop window, details open beside the map board. In narrow or short windows, and on tablets or phones, details open below it.
 
-| Available information | Description |
-|---|---|
-| **Current situation** | Shows the atmosphere of the space and what is moving or happening there now. |
-| **Nearby characters** | Shows the people or groups currently at this location. |
-| **Quests** | Shows events that can be continued at this location and their expected rewards. |
+![Map board layout](assets/readme/guide/en/mobile-map-wide.webp)
 
-The `🔄` on a location card **checks only the selected location again**. It does not rebuild the full map.
+[View original screen](assets/readme/guide/en/full/wide.webp)
 
-A location refresh uses a main request of up to 6,500 tokens regardless of output mode and requests 0–1 quest for that location. A separate optional review of the refreshed location's emoji may use up to 600 tokens.
+**Locations**
 
-Under `📓 반영` (Apply), you can apply the whole location together with its quest, or select only the quest you want.
+Tap a location to see its current situation, nearby people, and quests.<br />The number beside a location is the number of quests you can find there.
 
----
+**Current location and selected location**
 
-## ✨ Quests
+The current location is where the two protagonists actually are.<br />The selected location is the place you are looking at. Viewing another place does not change your actual current location.<br />Press <b>Current location</b> below the map board to view that location again.<br />Your actual location in the RP does not change.
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/quest-overview.jpg"><img src="assets/readme/guides/v3.2.26/quest-overview.jpg" alt="All quests — individual application actions" width="640" /></a>
-</p>
+**Footprints, location signals, and character markers**
 
-Rather than rewriting what the two protagonists are already doing as a quest, Map mainly proposes events unfolding at other locations at the same time.
+Open the location and status of a person shown on the map.
 
-- **Basic:** 3–4 independent quests at other locations + 0–1 external reaction caused by an earlier protagonist action
-- **Saver:** 2 independent quests at other locations + 0–1 external reaction caused by an earlier protagonist action
+**Floating emojis**
 
-If there is no confirmed external reaction directly related to the protagonists, that slot remains empty. Independent quests are already progressing according to the circumstances of supporting characters, groups, institutions, or regions even if the protagonists never visit. The protagonists may later hear about them or travel to the location and take part.
+Open animals, objects, letters, doors, packages, and other things found by exploring.
 
-Each quest displays:
+**Handle below the map board**
 
-- the quest and its current situation
-- the connected location
-- situations and choices that may become available while it progresses
-- concrete expected rewards usable in the roleplay, such as an object, key, equipment, access permission, promise, assistance, or information
+Drag it up or down to change the board's height.
 
-Quests do not start automatically in the roleplay. A quest is passed to the next response only after you explicitly apply it.
+Use the <b>Person</b> and <b>Discovery</b> buttons below the map board to show or hide each type of marker.<br />Only the display changes; no AI request is sent and no data is saved.<br />Notebook and RP application information remain intact.<br />People and discovery markers are displayed individually according to their locations on the map.<br />If the screen is very narrow or the markers are too crowded to display them all, open the <b>Marker list</b> below the map board to see the remaining ones.
 
----
+#### Top buttons
 
-## 👣 Character Position Signals
+The control buttons sit on the right, directly above the map board and below the scene summary.<br />Here is what they do, in display order.
 
-Select a footprint, position signal, or person marker on the map to check that character's current state.
+**Continue and refresh (circular arrows)**
 
-| Available information | Example |
-|---|---|
-| **Basic information** | Name, gender, age, current location, and mood |
-| **Relationship** | Relationship and closeness with the user, and the most recent encounter |
-| **Current state** | What the character is currently doing and thinking |
-| **Inventory** | Objects or clues currently carried |
-| **Follow-up hooks** | Possible scenes that can continue through this character |
+Reads the recent RP together with the existing map and updates the world continuously.<br />Keeps the identities of matching locations, people, and quests, without automatically making suggested map events canon.
 
-When a footprint without current saved details is opened, the extension uses up to 5,000 tokens to generate and save the character's current state. If the age evidence is ambiguous or conflicts with established information, one short supplemental check of up to 700 tokens may run.
+**Generate a fresh map (document with a plus sign)**
 
-Select `👁 이후 동선 추적` (Track Later Movement) to add the character to the notebook's tracking list. **지금 어디 있지?** (Where are they now?) in the tracking list uses up to 5,000 tokens to update the latest location and activity.
+After confirmation, generates a new map separately from the existing one.<br />The notebook and already applied information are kept, and the previous map can be restored once.
 
-**👣 Show route on map** connects logged positions that match unique locations currently shown on the map. Solid lines connect high-confidence logged points, dashed lines indicate uncertain estimates. These are visual links between recorded nodes, not verified streets or actual travel paths. Unknown or unmapped stops are never connected.
+**Restore previous map (back arrow)**
+
+Restores the state immediately before the last refresh of the entire map or a single location.
+
+**Search (magnifying glass)**
+
+Find a person's location or search for places that suit the current RP.
+
+**Notebook (book)**
+
+Manage applied or collected information and people you are tracking.
+
+**Map memory (brain)**
+
+View a summary of the locations, quests, and application states stored in the current map.
 
 ---
 
-## 🪄 Application Modes
+### 4. Check locations, people, and quests on the mini-map
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/location-apply.jpg"><img src="assets/readme/guides/v3.2.26/location-apply.jpg" alt="Location and quest application modes" width="640" /></a>
-</p>
+![Location details and quests](assets/readme/guide/en/mobile-map-location.webp)
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/notebook-confirm.jpg"><img src="assets/readme/guides/v3.2.26/notebook-confirm.jpg" alt="Confirmation for saving to the notebook" width="640" /></a>
-</p>
+[View original screen](assets/readme/guide/en/full/board.webp)
 
-Locations, quests, characters, discoveries, and searched places are managed through the same set of actions.
+#### Locations
 
-| Button | Function |
-|---|---|
-| `🪄` | Applies the selected information as background context beginning with the next response. |
-| `👤` | Applies it so that the character notices the information first. |
-| `🧍` | Applies it so that the user notices the information first. |
-| `📓` | Saves it only to the notebook without applying it to the roleplay. For a location with linked quests, choose whether to include the quests or save the location alone. |
-| `🗑️` | Removes only the application setting. The original item remains visible on the map. |
+Tap a location to see its <b>current situation, nearby people, and quests</b>.<br />The `🔄` on the location card refreshes only that location.<br />It is different from refreshing the whole map with the top button.
 
-Only information with a selected application mode is provided to subsequent AI responses through SillyTavern's extension prompt. No sentence is automatically inserted into the input box.
+#### People
 
+Tap a footprint, location signal, or character marker to see a person's current location and activity, relationships, belongings, and potential leads.<br />If only a name and location have been saved, opening the person for the first time generates and saves their details.<br />You can regenerate the details if they no longer match the current map signal.
 
+#### Quests
+
+Rather than restating what the two protagonists are doing, quests focus on events already happening in other locations at the same time.<br />They show the current situation, possible ways to get involved, and expected rewards such as objects, equipment, access, promises, help, or information.<br />Press <b>Quests</b> below the map board to see quests from all locations and their application states together.<br />Tap a location name in the list to view that place.<br />Choose how to apply each quest individually from the location details or the full quest list.
+
+<b>Simply reading information does not add it to the RP.</b><br />Choose an application mode for the items you want.
 
 ---
 
-## 🪄 Revelio / 📡 Nearby Scan / ⌕ Explore Nearby
+### 5. Decide whether to apply information or just collect it
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/discover-trigger.jpg"><img src="assets/readme/guides/v3.2.26/discover-trigger.jpg" alt="Revelio confirmation" width="640" /></a>
-</p>
+![Apply locations and quests](assets/readme/guide/en/mobile-map-apply.webp)
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/discovery-detail.jpg"><img src="assets/readme/guides/v3.2.26/discovery-detail.jpg" alt="Discovery details and evidence level" width="640" /></a>
-</p>
+[View original screen](assets/readme/guide/en/full/location-apply.webp)
 
-Newly generated discoveries carry an **Observed in RP / Inferred / Rumor** evidence tag. The 'observed' tag is used only when the supplied recent roleplay has a matching anchor; previous AI maps alone cannot confirm facts. The tag and supporting anchors are AI assessments, not proof. Inferred information and rumors stay explicitly uncertain even when you apply them.
+![All quests](assets/readme/guide/en/mobile-map-quests.webp)
 
+[View original screen](assets/readme/guide/en/full/quest-overview.webp)
 
+![Collect in the notebook](assets/readme/guide/en/mobile-map-notebook.webp)
 
-The button in the upper-right corner of the map board uses a separate AI request to find specific people, objects, messages, location changes, or signs of events in progress that are not yet shown on the current map.
+[View full screen](assets/readme/guide/en/full/notebook-confirm.webp)
 
-| Map theme | Button and feature name | Generated content |
-|---|---|---|
-| **Marauder's Map (HP AU)** | `🪄` **Revelio** | Basic: 5–7 items, up to 5,000 tokens / Saver: 3–5 items, up to 2,500 tokens |
-| **S.H.I.E.L.D. Field Locator (MCU AU)** | `📡` **주변 상황 탐색** (Nearby Scan) | Basic: 5–7 items, up to 5,000 tokens / Saver: 3–5 items, up to 2,500 tokens |
-| **Around** | `⌕` **주변 탐색** (Explore nearby) | Basic: 5–7 items, up to 5,000 tokens / Saver: 3–5 items, up to 2,500 tokens |
+**🪄 Apply as background**
 
-The counts in the table are target ranges. Duplicate or incorrectly formatted results are excluded, so fewer items may actually appear.
+Pass the selected information to subsequent RP as background context.
 
-Each result appears on the map as an emoji suited to the detected subject. Animals may use `🐾` or `🐈`, letters `✉️` or `💌`, people `👤`, doors `🚪`, and packages `📦`, so the type of discovery can be inferred from the marker itself.
+**👤 Apply to the character**
 
-Select a marker to view:
+Pass the information so that the character can notice it first.
 
-- the exact subject just discovered and its current state
-- what will change soon if it is left alone
-- 2–3 possible actions, such as checking, approaching, helping, stopping, or tracking it
-- any related character
+**🧍 Apply to the user**
 
-Apply only the discoveries you want, or collect them in the notebook, using the same actions as for locations and quests.
+Pass the information so that the user can notice it first.
 
-**현재 지도에서 숨기기** (Hide from Current Map) removes that marker only from the current map board. Information already collected in the notebook or applied to the roleplay remains intact.
+**📓 Collect in the notebook only**
 
-Running the exploration again replaces existing markers that have not been collected. Discoveries already collected or applied remain in the notebook.
+Keep the information without adding it to the RP.<br />When collecting a location with linked quests, choose whether to collect just the location or both the location and its quests.
+
+**🗑️ Clear application**
+
+Remove the application setting. The original map item remains.
+
+<b>Only information you explicitly apply enters the next RP response.</b><br />Information stored only in the notebook is not injected.<br />Applied content is not pasted into the input box; it is passed as background information through the extension prompt when the next response is generated.
 
 ---
 
-## 🔎 Character and Place Search
+### 6. Explore when you want to find more
 
-Select `🔎` to choose between the **인물 찾기** (Find Person) and **장소 찾기** (Find Place) tabs.
+![Start a discovery request](assets/readme/guide/en/mobile-map-discover.webp)
 
-### Find Person
+[View full screen](assets/readme/guide/en/full/discover-trigger.webp)
 
-After you enter a name, the extension first checks footprints and position signals saved in the current map, as well as the character lists for each location. A saved footprint profile is reused only while it still matches the current map signal; after the map changes, an outdated profile is generated again. If the character appears only by name in a location's character list, the extension keeps that location and performs one detailed check of the character's current activity, possessions, and clues.
+![Discovery details](assets/readme/guide/en/mobile-map-discovery.webp)
 
-For a character who is not on the map, the extension separately searches for a location and activity based on the current roleplay's setting, point in time, role, and movement.
+[View original screen](assets/readme/guide/en/full/discovery-detail.webp)
 
-- **Basic mode:** up to 2,500 tokens
-- **Saver mode:** up to 1,500 tokens
+Press the button at the top right of the map board to send a separate request for specific objects and changes that are not yet visible on the current map.
 
-If the evidence for the character's age is ambiguous or conflicts with established information, one short supplemental check of up to 700 tokens may run.
+Depending on the theme, it is called 🪄 Revelio, 📡 Nearby Scan, or 🔎 Explore nearby.
 
-Person-search records are automatically saved to the notebook. `지도에 표시` (Show on Map) saves the result as a position signal with character details. Selecting that marker later does not send another AI request while the saved details still match the current signal. `👁 이후 동선 추적` (Track Later Movement) is used to check the character's new location and route after the roleplay has progressed.
+Basic mode aims for 5\~7 discoveries, and Saver mode aims for 3\~5.<br />Duplicates or formatting errors may reduce the actual number.<br />Each entry shows what you found, its current state, what may change if you leave it alone, and possible actions to try.
 
-Previous person-search records can be reopened or deleted from the notebook. Deleting a search record does not remove a character who is already being tracked or whose information was separately applied or collected.
+New discoveries show an evidence level: <b>Confirmed in RP / Inferred / Rumor</b>.<br />Only information connected to something directly confirmed in the RP is classified as confirmed; previous AI-generated map descriptions alone do not establish facts.<br />These classifications are also AI judgments, not guarantees of truth.<br />Even if you apply an inference or rumor, it is passed to the RP without treating it as established fact.
 
-If the specific searched location does not exist on the map when `지도에 표시` is selected, a location node for the search result is added and the character signal is placed there. If the map already contains 12 locations and cannot accept another node, the extension reports that it cannot add the location instead of attaching the character to an incorrect one.
-
-Age and school year are not inferred from a name alone. The extension uses explicit information from the roleplay and character card together with the current world's date or era, school year, title, role, and established character chronology.
-
-### Find Place
-
-Searches for places that suit the setting and scene of the current roleplay.
-
-Place search uses up to 5,000 tokens and requests at least three candidates.
-
-Use quick search to choose **restaurants, date spots, current hotspots, or walking routes**, or enter your own conditions.
-
-Results may include:
-
-- place name and location
-- a short introduction and mini review
-- why it is famous and its signature feature
-- possible scenarios and scenes
-
-A place you like can be applied immediately or collected in the `📓` notebook. Selecting `🗑️` deletes that search result together with its connected collection and application setting.
+Discoveries appear on the map as emojis suited to the objects themselves.<br />Exploring again replaces uncollected markers with new results. Items already collected or applied remain in the notebook.<br />Choosing Hide from current map in a discovery's details removes only its map marker, leaving notebook and RP application information intact.
 
 ---
 
-## 👁 Character Tracking
+### 7. Search for a person or place
 
-Select `👁 이후 동선 추적` (Track Later Movement) in character details to check that character's later location and movement again from the notebook.
+The following English guide images recreate Chapchu's RP example from the Korean captures.
 
+![Search people and places](assets/readme/guide/en/map-guide-n13.webp)
 
+*Chapchu, chop-chop.*
 
-| Feature | Description |
-|---|---|
-| **지금 어디 있지?** (Where are they now?) | Reads the current roleplay again and updates the character's location and activity. |
-| **이전 동선** (Previous Route) | Expands the previously checked location and activity history. |
-| **Apply button** | Applies the character's latest route and current state to the next response. |
-| **Stop tracking** | Removes the character from the tracking list. |
+Press the `🔎` at the top to open <b>Find person</b> and <b>Find place</b>.
 
----
+**Find person**
 
-## 📓 Notebook Management
+First, check people who are already on the map.<br />If details exist, they are shown as they are. If only a name or location is known, the map keeps that location and checks the person's current activity and belongings in more detail.<br /><br />For people not on the map, the search uses the current RP's world, time, role, and movement.<br />Press <b>Show on map</b> to place a location signal at the search result's location. If that location does not exist on the map, the search location is also added.
 
-The notebook manages the following information in one place:
+**Find place**
 
-- applied or collected locations and quests
-- discoveries collected through exploration
-- applied or collected character information
-- tracked characters and their previous routes
-- person-search records
-- collected place-search results
+Quickly choose <b>Restaurants, Date spots, Trending places, or Walking routes</b>, or enter your own conditions.<br /><br />Results may include a description, what the place is known for, its signature feature, and possible scenes.
 
-Items saved in the notebook can later have their application mode changed or be deleted.
+Person search history is automatically saved in the notebook.<br /><b>Track future movements</b> lets you check for a new location after the RP progresses.<br />People and places you search for do not automatically enter the RP.
 
-Unique collected or applied items are not automatically deleted because of a count limit. Saving the same source item again updates it with the latest content.
+![Enter a search query](assets/readme/guide/en/map-guide-n14.webp)
 
-Up to 24 uncollected place-search results are retained, and the 30 most recent discovery records are used for duplicate checking. These temporary-record limits are separate from the retention of unique items that the user explicitly collects or applies.
+*Let's look for Voldemort at peaceful DKU.*
 
----
+![Read a character profile](assets/readme/guide/en/map-guide-n15.webp)
 
-## 🧠 Stored Information
+*Edgelord.*
 
-| Category | Storage scope |
-|---|---|
-| **Current map and one-step previous map** | Saved only in the current chat. They are never mixed with maps from other chats. |
-| **Notebook and tracking information** | Saved as a character-specific server JSON file under the same SillyTavern user account; shared across that character's chats and devices. |
-| **Map Memory `🧠`** | Summarizes the current map and location, generation time, locations, quests, application states, discovery count, and saved and active applied-item counts. |
+![Show on map or track](assets/readme/guide/en/map-guide-n16.webp)
 
-Character notebooks use the per-user server files directory, with one `map-notebook-<hash>.json` per character and a `map-notebook-index-v1.json` index. Migration makes and verifies a `map-notebook-legacy-*.json` recovery backup, writes and reads each server file, and only then removes the redundant characterNotebooks from settings.json. Lightweight Map preferences and reset markers remain in settings.json. Missing files, network failures and detected stale revisions stop a write. Map 3.2.15 uses exact character/group identities and preserves legacy files; only uniquely matched legacy owners are migrated. Interactive shared-notebook writes also save a verified recovery file. The stock server upload API cannot atomically compare revisions across devices: edit on one device at a time and refresh the other device before editing. Recovery copies can be found in the user's server files directory (see MAP_NOTEBOOK_STORAGE.md). Chat-specific current and previous maps remain in chat metadata.
+*Sure, okay.*
 
-Map does not store map data or debug logs in `localStorage` or `IndexedDB`.
+![Character position on map](assets/readme/guide/en/map-guide-n17.webp)
 
-Refreshing the full map or a single location saves the immediately preceding state as the `↩️` previous map. Only one previous map is retained in the current chat. Restoring it consumes that snapshot so that the same two maps cannot be toggled back and forth repeatedly.
+*Press Show on map, and the person you searched for actually turns up on the map...*
 
 ---
 
-## 🤖 Features That Send AI Requests
+### 8. Manage the notebook and tracking list
 
-| Feature | Processing |
-|---|---|
-| **Open a saved map or location** | Displays the saved information as-is. |
-| **Continue the map / Create a fresh map** | Both read recent RP; continuing also uses the existing map to preserve continuity, while a fresh map generates independently of the existing map. |
-| **Refresh one location `🔄`** | Checks that location's situation, nearby characters, and quest again. |
-| **Find a person already on the current map `🔎`** | Reuses a detailed profile that still matches the current signal. If the profile is missing or outdated, or only a name and basic location exist, generates the detailed state again. |
-| **Find a person not on the map `🔎`** | Reads the current roleplay and separately searches for the character's location and activity. |
-| **Find a place `🔎`** | Generates places suited to the entered conditions and current setting. |
-| **Revelio `🪄`, Nearby Scan `📡`, or Explore Nearby `⌕`** | Sends a separate request to generate concrete subjects and changes not yet shown on the map. |
-| **Open a footprint or position signal without a current matching profile** | Generates and saves the detailed state from the name and basic location. It may run again after the map signal changes. |
-| **Tracked character's ‘Where are they now?’** | Reads the recent roleplay and updates that character's location and activity. |
-| **Change an apply, collect, or tracking setting** | Updates only the storage state and whether the information is passed to subsequent responses. |
+An RP example of viewing a previously searched person in the notebook.
+
+![Notebook and tracking history](assets/readme/guide/en/map-guide-n18.webp)
+
+*Voldemort from DKU, recorded in the notebook.*
+
+#### What you can see in the notebook
+
+- Applied or collected locations, quests, discoveries, and person information
+- Tracked people and their previous movements
+- Person search history
+- Collected place search results
+
+Collected items can be changed to an application mode or deleted later.<br />Saving the same source again updates it with the latest content, and unique collected items are not automatically deleted because of their count.
+
+#### Track a person
+
+Press <b>Track</b> in a person's details to check their later locations and movements in the notebook.<br /><b>Where are they now?</b> reads recent RP and updates their location and activity. <b>Previous movements</b> opens the records you checked earlier.
+
+Press <b>Show tracked locations on map</b> to connect locations on the current map with tracking records.<br />Solid lines represent high-confidence recorded points; dashed lines include inferred connections.<br />This does not mean an actual road has been confirmed, and locations missing from the map are not connected.
+
+<b>The current and previous maps are saved per chat.</b><br />Notebook and tracking information is saved in a character-shared JSON file for each server user (`files/map-notebook-<hash>.json`), so it carries over to other chats with the same character and across PCs and phones.
+
+The old shared notebook in settings.json is only cleaned up after the new file and recovery backup have been verified.<br />Saving stops if a file is missing, an older version conflicts, or a save error occurs.<br />If you save almost simultaneously on two devices, the last change may appear in the current notebook, while each change remains in its recovery copy.<br />If you changed the notebook on another device, reload the page before using it.
 
 ---
 
-## ⚠️ Notes
+### 9. Refresh or restore when needed
 
-- Map content is generated from the current roleplay and character information. Information not directly established in the roleplay may be inferred or newly created by the AI.
-- Closing the map window does not stop generation. Moving to another chat, disabling the extension, or leaving or refreshing the page cancels an in-progress map operation.
-- While the full map or a location is being read, another refresh request cannot start at the same time.
-- If the map is updated while a person search or footprint-detail request is in progress, a late result based on the older map is not saved to the current map.
+**Continue and refresh (top button)**
+
+Reads recent RP and the existing map to update the world continuously.
+
+**Generate a fresh map**
+
+After confirmation, generates a new map separately from the existing one.<br />The notebook and RP application information remain intact.
+
+**🔄 on a location card**
+
+Refreshes only the selected location.
+
+**↩️**
+
+Restores the state immediately before the last refresh of the whole map or a single location.
+
+Only one previous map is kept in the current chat.<br />Using Restore consumes that recovery record.
+
+<b>Clean up shared map data</b> is also available in Extension Management.<br />Select a character to delete that character's <b>notebook and applied information, footprint details, tracked people and previous movements, place recommendations, and person search history</b>.<br />The current map, previous map, and discovery markers saved in each chat stay intact, as do the map theme and API connection settings.<br />The current character's applied RP information is also removed from the context used for the next response immediately after cleanup.
+
+---
+
+### When AI is called
+
+- <b>Uses AI:</b> Generate a new map, continue and refresh the map, refresh a location, find a person not on the map, find a place, explore, and refresh a tracked person
+- <b>Uses AI when details are missing or no longer match the current location signal:</b> Footprint details
+- <b>Does not use AI:</b> Reopen saved maps, locations, or person information, and change application or collection modes
+
+### The end
+
+- The map is generated from the current RP and character information, but nearby information not directly mentioned in the RP may be inferred or newly suggested by AI.
+- Generated locations and quests are not established canon.<br />Choose and apply only what you like.
+- If no response is generated, first check whether your selected connection profile still exists and whether the connection is working.
+- If a new map is generated while person information is being read, a late result based on the previous map is not saved to the current map.
+- If you encounter a problem, you can copy the debug log from the extension settings.<br />Before sharing it with me, check that it does not contain conversation content or personal information.
 
 ---
 
 # 🗺️ 지도
 
-**지도는 현재 RP를 읽어 장소, 인물의 위치, 퀘스트와 발견을 지도 위에 정리해주는 실리태번 확장입니다.**
+**지도 설치하기**
+
+[GitHub 다운로드](https://github.com/AmbasaS2/map)
+
+```txt
+https://github.com/AmbasaS2/map
+```
+
+## 이 확장, 누가 쓰면 좋을까? ✍️(◔◡◔)
+
+- 🗺️ 현재 RP 장면의 주변 장소와 인물 위치를 지도처럼 확인하고 싶은 사람
+- ✨ 주변에서 벌어지는 사건이나 퀘스트를 발견하고 싶은 사람
+- 📓 마음에 드는 정보만 RP에 반영하거나 수첩에 모아 두고 싶은 사람
+
+<b>캐릭터와 페르소나가 있는 현재 위치를 바탕으로 주변 장소와 인물 정보를 생성합니다.</b><br />같은 시각 주변 장소에서 무슨 일이 벌어지는지,<br />인물은 어디에 있고 왜 그곳에 있는지,<br />어떤 사건에 참여할 수 있는지를 한 번에 펼쳐 봅니다.
+
+<b>생성된 퀘스트와 사건 등의 정보를 RP에 반영할 수 있습니다.<br />직접 반영한 항목만 RP에 들어갑니다.</b>
+
+## ⚡ 간단 사용 설명
+
+<b>처음 한 번:</b> 확장 관리 → 지도<br />연결 프로필(메인 API 또는 별도 프로필), 테마, 출력 모드 선택
+
+<b>평소에는:</b> 롤플 → 지도 열기 또는 생성<br />장소, 인물, 퀘스트를 확인하고 마음에 드는 정보만 반영하거나 수첩에 수집합니다.
+
+탐색, 검색, 추적은 필요할 때! 수첩에만 저장한 정보는 RP에 들어가지 않습니다.
+
+![지도 사용 안내](assets/readme/guide/ko/mobile-map-intro.webp)
+
+[원본 화면 보기](assets/readme/guides/v3.2.26/preview.jpg)
 
 ---
 
+## 📖 사용 설명서
 
-## 🗺️ 지도 화면 미리보기
+![지도 사용 안내](assets/readme/guide/ko/map-guide-n02.webp)
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/preview.jpg"><img src="assets/readme/guides/v3.2.26/preview.jpg" alt="Marauder's Map 3.2.26 — desktop example" width="640" /></a>
-</p>
+### 1. 확장 관리에서 먼저 설정
 
-새 화면은 3.2.26의 실제 UI를 예시 RP 데이터로 Chromium에서 렌더링한 것입니다. 실제 지도 내용과 글꼴은 사용 중인 채팅 및 실리태번 설정에 따라 달라집니다.
+지도를 열기 전에 <b>확장 관리 → 지도</b>에서 연결 프로필, 테마, 출력 모드부터 선택!
 
-## 📥 설치 및 처음 사용하기
+글씨 크기와 디버그 로그는 필요할 때 바꾸세요.<br />아래 설명은 실제 설정 화면 순서와 같습니다.
 
-**현재 버전: 3.2.26.** 실리태번 1.17.0 이상 필요(확장 라이프사이클 훅).
+지도 UI는 별도의 언어 선택 없이 <b>SillyTavern의 화면 언어</b>를 따릅니다.
 
-퀘스트에 보상 정보가 없으면 UI 언어로 안내합니다. 입력된 보상 문구는 유지합니다.
+#### 연결 프로필
 
-현재 채팅에 복원할 직전 지도가 있을 때만 복원 버튼을 사용할 수 있습니다.
+<b>메인 API</b>를 고르면 현재 연결을 사용합니다.<br />별도 프로필을 고르면 지도 관련 요청만 그 연결로 처리합니다.
 
-1. SillyTavern의 **확장 프로그램 → 확장 설치** 메뉴를 엽니다. 버전에 따라 확장 관리 메뉴 안에 있을 수 있습니다.
-2. `https://github.com/AmbasaS2/map`을 붙여넣어 설치하고 새로고침합니다.
-3. **확장 프로그램 → 지도**에서 연결 프로필(메인 API 또는 별도 프로필), 지도 테마, 출력 방식을 선택합니다.
-4. 캐릭터 채팅에 들어가 평소처럼 롤플합니다. 지도를 열어 현재 채팅의 지도를 생성하거나 저장된 지도를 불러옵니다. 정보를 보는 것만으로 RP에 자동 반영되지는 않으며, 필요할 때 반영 방식을 선택합니다.
+#### 지도 테마
 
-**평소에는:** 장소·인물·퀘스트를 확인하고 마음에 드는 정보만 반영하거나 수첩에 수집하세요. 탐색·검색·추적은 필요할 때! 글씨 크기·디버그 로그·데이터 정리는 처음부터 설정할 필요 없습니다.
+**Marauder’s Map (HP AU)**
 
+접힌 양피지, 섬세한 잉크 장식과 리본형 장소명, 발자국이 어우러지는 마법 지도입니다.
 
-## 🧭 사용 순서
+![지도 사용 안내](assets/readme/guide/ko/mobile-map-marauders.webp)
 
+[전체 화면 보기](assets/readme/guides/v3.2.26/preview.jpg)
 
+**S.H.I.E.L.D. (MCU AU)**
 
-**연결 프로필·테마·출력 모드 설정 → 지도 열기·생성 → 장소·인물·퀘스트 확인 → 반영 또는 수첩 저장 → 필요할 때 탐색·검색·추적 → 새로고침·복원**
+어두운 관제 단말의 격자와 레이더, 청록색 신호로 장소와 인물의 위치를 확인합니다.
 
-설정과 지도 상태는 변경할 때 저장됩니다. 지도에서 확인만 한 정보는 RP에 들어가지 않으며, 직접 반영 방식을 선택한 항목만 다음 답변에 전달됩니다.
+![지도 사용 안내](assets/readme/guide/ko/mobile-map-shield.webp)
 
----
+[전체 화면 보기](assets/readme/guides/v3.2.26/shield.jpg)
 
-## ⚙️ 확장 설정
+**Around**
 
-아래 설명은 확장 관리에 표시되는 순서와 같습니다.
+밝은 배경과 깔끔한 장소 표식, 파란색 현재 위치가 있는 내비게이션 스타일입니다.<br />기존 Bonbon Board 설정은 Around로 이전됩니다.<br />지도, 수첩, 추적 기록은 그대로 이어집니다.<br />
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/settings.jpg"><img src="assets/readme/guides/v3.2.26/settings.jpg" alt="지도 확장 설정" width="480" /></a>
-</p>
+![지도 사용 안내](assets/readme/guide/ko/mobile-map-around.webp)
 
-### 🌐 언어 (자동)
+[전체 화면 보기](assets/readme/guides/v3.2.26/around.jpg)
 
-지도는 별도의 언어 설정 없이 실리태번 사용자 설정에서 선택한 언어를 따릅니다. 한국어, 영어, 일본어, 중국어 간체·번체, 스페인어 UI를 지원하며 그 외 언어는 영어로 표시됩니다. 동적 알림과 오류 안내도 같은 설정을 따르고 원본 API 오류는 디버그 로그에 남습니다. 새로 생성하는 지도 설명과 인물·장소 정보는 실리태번에서 선택한 언어로 요청하지만, 롤플레이 반영용 내부 문맥은 기존처럼 영어로 유지합니다. 이미 저장된 지도 내용은 자동 번역되지 않으므로 선택한 언어로 처음부터 새로 만들려면 새 지도 생성 버튼을 사용해 주세요. 화면 번역은 별도 AI 호출이나 번역 서비스 비용을 사용하지 않습니다.
+각 테마는 고유한 기본 지도판을 사용합니다.<br />지도에 놓이는 장소 이모지는 모델이 생성합니다.
 
-### 🔌 연결 프로필
+어느 테마를 골라도 지도 내용은 현재 RP의 세계와 시대를 따릅니다.
 
-지도 생성에 사용할 API를 선택합니다.
+![지도 사용 안내](assets/readme/guide/ko/mobile-map-settings.webp)
 
-- **메인 API** — 현재 실리태번에서 사용 중인 연결을 그대로 사용합니다.
-- **별도 연결 프로필** — 연결 관리자에 저장한 프로필을 지도 전용으로 사용합니다.
+[원본 화면 보기](assets/readme/guides/v3.2.26/settings.jpg)
 
-### 🪄 지도 테마
+#### 출력 모드
 
-| 테마 | 설명 |
-|---|---|
-| **Marauder's Map (HP AU)** | 양피지와 잉크, 발자국으로 펼쳐지는 마법 지도 테마입니다. 판타지 AU나 중세 배경에도 잘 어울립니다. |
-| **S.H.I.E.L.D. Field Locator (MCU AU)** | 윈터솔져 시기의 기관 관제 단말처럼 장소와 인물의 위치 신호를 확인하는 MCU AU 테마입니다. |
-| **Around** | 밝은 지도 앱 스타일의 테마입니다. 현재 위치는 파란색으로 강조합니다. |
+**기본**
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/shield.jpg"><img src="assets/readme/guides/v3.2.26/shield.jpg" alt="S.H.I.E.L.D. Field Locator 3.2.26 — desktop example" width="640" /></a>
-</p>
+장소 6\~9개와 퀘스트 3\~5개를 충분한 설명과 함께 만듭니다.<br />전체 지도 최대 출력 한도는 8,000토큰입니다.<br />+ Revelio, 주변 상황 탐색, 주변 탐색: 최대 5,000토큰<br />인물 찾기: 최대 2,500토큰<br /><br />이는 요청별 최대 출력 한도이며, 실제 사용량은 장면과 모델에 따라 달라집니다.
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/around.jpg"><img src="assets/readme/guides/v3.2.26/around.jpg" alt="Around 3.2.26 — desktop example" width="640" /></a>
-</p>
+**절약**
 
-기존 봉봉보드 설정은 지도와 수첩을 지우지 않고 Around로 이전됩니다. 테마는 화면의 색·표식·버튼 이름을 바꿉니다. 어느 테마를 선택해도 지도 내용은 현재 RP와 캐릭터 정보의 세계·시대·장소를 기준으로 같은 구조에서 생성됩니다.
+장소 4\~7개와 퀘스트 2\~3개로 줄이고 장소 설명을 압축합니다.<br />전체 지도 최대 출력 한도는 4,000토큰입니다.<br />+ Revelio, 주변 상황 탐색, 주변 탐색: 최대 2,500토큰<br />인물 찾기: 최대 1,500토큰<br /><br />이는 요청별 최대 출력 한도이며, <br />실제 사용량은 장면과 모델에 따라 달라집니다.
 
-### 📦 출력 모드
+절약 모드도 장소별 인물과 발자국은 같은 기준으로 생성합니다.<br />출력이 길거나 비용이 부담스럽다면 절약으로 시작하세요!
 
-지도 생성에 사용할 출력 분량을 선택합니다.
+**지도 출력량이 큰 이유?**
 
-| 모드 | 전체 지도 본 요청 한도 | 목표 생성 분량 |
-|---|---:|---|
-| **기본** | 최대 8,000토큰 | 장소 6~9개, 퀘스트 3~5개 |
-| **절약** | 최대 4,000토큰 | 장소 4~7개, 퀘스트 2~3개 |
+이 확장은 여러 장소와 인물을 따로 만들지 않고 한 번에 구성합니다.<br />그래야 각 인물이 어디에 있고 왜 그곳에 있는지, 같은 시각 각 장소에서 무슨 일이 벌어지는지 논리적으로 구성됩니다. 
 
-지도는 마지막 메시지에 나온 장소 하나만 정리하지 않습니다. 여러 장소를 한 번에 펼치고, 각 인물이 어디에 왜 있는지, 각 장소에서 무슨 일이 벌어지는지, 발자국과 퀘스트가 서로 맞물리도록 한 요청에서 함께 구성합니다. 장소와 인물을 따로 만들 때 생기는 모순을 줄이기 위한 구조라 출력 한도가 큰 편입니다.
+표시된 토큰 수는 실제 사용량이 아니라 <b>요청별 최대 출력 한도</b>입니다.<br />실제 출력량은 RP 길이, 등장인물 수, 장면의 복잡도와 사용하는 모델에 따라 달라집니다.
 
-절약 모드는 장소별 인물과 발자국의 기준은 유지하고 장소 수와 세부 설명을 줄입니다. 표의 토큰 수는 목표 분량이나 기능 전체 요청의 총한도가 아니라 전체 지도 본 요청의 최대 출력 한도이며, 실제 사용량은 RP 길이·등장인물 수·장면 복잡도와 사용하는 모델에 따라 달라집니다.
+#### 지도 글씨 크기
 
-전체 지도는 최근 메시지 10개를 읽으며, 두 모드 모두 발자국·위치 신호 6~10개를 목표로 요청합니다. 형식이 맞지 않는 결과는 제외하고 일부만 유효한 지도도 그대로 저장하므로 장소·퀘스트·위치 신호 개수는 보장되는 최소값이 아니라 목표 범위입니다.
+지도 안의 글씨를 10\~24px 범위에서 조절합니다.<br />기본값은 13px이며 세 테마에 같은 배율이 적용됩니다.<br />일반 글씨는 현재 실리태번의 글꼴을 상속합니다.<br />마루더즈 맵의 제목, 주문, 닫기 버튼은 고유 세리프체를 유지합니다.
 
-생성된 인물 목록이 너무 적거나 충분한 장소에 분산되지 않았을 때는 최대 1,600토큰의 발자국 보충 요청이 별도로 실행될 수 있습니다. 장소 이모지 검수도 최대 600토큰의 별도 선택 요청으로 실행될 수 있습니다.
+#### 디버그 로그
 
-메인 API의 구조화 출력 호출이 실패하면 같은 요청별 한도에서 JSON 형식 지시를 붙여 한 번 다시 요청할 수 있습니다.
-
-### 🔤 글씨 크기
-
-지도 안의 글씨 크기를 10~24px 범위에서 조절하며 기본값은 13px입니다. 세 테마 모두 같은 글씨 크기 배율을 사용합니다.
-
-일반 지도 글씨는 현재 실리태번 테마의 글꼴을 따릅니다. 마루더즈 맵의 제목·주문·닫기 버튼은 기존 세리프체를 유지합니다. 세 테마 모두 같은 지도 글씨 크기 설정을 따릅니다.
-
-### 🧹 공용 지도 데이터 정리
-
-**🧹 공용 지도 데이터 정리**를 누르면 캐릭터별 공용 지도 데이터가 저장된 목록에서 정리할 캐릭터 하나를 선택할 수 있습니다. 현재 캐릭터가 맨 위에 표시되고, 현재 캐릭터 목록과 연결되지 않는 저장 데이터도 `[미매칭 저장 데이터]`로 표시되어 직접 선택해 정리할 수 있습니다.
-
-정리하면 선택한 캐릭터의 다음 공용 데이터만 삭제됩니다.
-
-- 수첩 항목과 RP 반영 설정
-- 저장된 발자국 상세 정보
-- 추적 중인 인물과 이전 동선
-- 수집 여부와 관계없는 장소 추천
-- 인물 검색 기록
-
-각 채팅의 현재 지도, 한 단계 직전 지도, 저장된 선택 장소와 생성 시각·리비전 등의 상태, 현재 발견 표식과 발견 기록은 **삭제되지 않습니다**. 연결 프로필·테마·출력 모드·글씨 크기 설정도 그대로 유지됩니다. 따라서 정리 후에도 현재 지도 자체는 남아 있을 수 있지만, 지운 수첩 항목·반영 정보·발자국 상세·추적 정보·장소 추천·인물 검색 기록은 해당 캐릭터의 다른 채팅으로 더 이상 이어지지 않습니다.
-
-현재 캐릭터를 선택하면 진행 중인 지도 작업은 취소되고, 지워진 RP 반영 정보는 현재 확장 프롬프트에서도 즉시 빠집니다.
-
-다른 기기에서 같은 실리태번 데이터를 열어 두었다면 해당 기기를 닫거나 새로고침한 뒤 정리해 주세요.
-
-### 🐞 디버그 로그
-
-지도 생성이나 저장이 제대로 되지 않을 때 현재 페이지에서 발생한 최근 요청 기록을 최대 40건까지 확인합니다. 로그에는 설정·현재 지도·검색 상태가 함께 표시되며 복사하거나 비울 수 있습니다. 브라우저 저장소에는 남지 않고 새로고침하면 사라집니다.
+지도 생성이나 저장이 제대로 되지 않을 때 최근 요청 기록을 확인하고 복사합니다.<br />로그는 현재 페이지에만 최대 40건 남고 새로고침하면 사라집니다.<br />오류가 생기면 이 로그를 제게 공유해 주세요.<br />공유하기 전에 대화 내용이나 개인정보가 들어 있지 않은지 확인해 주세요.
 
 ---
 
-## 🗺️ 지도 열기
+### 2. 지도를 엽니다
 
-확장 메뉴의 **지도**를 누른 뒤 선택한 테마의 활성화 버튼을 누릅니다.
+확장 메뉴에서 <b>지도</b>를 누릅니다.<br />시작 화면이 열리면 선택한 테마의 버튼을 누릅니다.
 
-- **Marauder's Map:** `I solemnly swear that I am up to no good.`
-- **S.H.I.E.L.D. Field Locator:** 새 지도는 `보안 인증 후 신호망 접속`, 저장된 지도가 있으면 `보안 인증 후 기록 복원`
-- **Around:** 지도 열기
+**Marauder’s Map**
 
-- 현재 채팅에 저장된 지도가 있으면 기존 지도를 다시 펼칩니다.
-- 저장된 지도가 없으면 최근 RP를 읽어 새 지도를 만듭니다.
-- 지도와 직전 지도는 채팅별로 저장됩니다.
+주문을 눌러 지도를 펼칩니다.
 
-**Mischief Managed.** 또는 `×`는 지도 창을 닫는 버튼입니다. 지도 생성 중 창만 닫으면 생성은 계속 진행되며, 완료된 결과는 같은 채팅에 저장됩니다.
+**S.H.I.E.L.D. Field Locator**
 
-채팅을 이동하거나 확장을 끄면 이전 채팅에서 늦게 도착한 결과가 현재 지도에 저장되지 않도록 취소 처리됩니다.
+새 지도는 <b>보안 인증 후 신호망 접속</b>, 저장된 지도는 <b>보안 인증 후 기록 복원</b>을 누릅니다.
 
----
+**Around**
 
-## 📍 지도 화면
+<b>지도 열기</b>를 누릅니다.
 
-넓은 데스크톱 창에서는 지도와 장소 상세 정보가 나란히 표시됩니다. 모바일이나 좁고 낮은 창에서는 지도판 아래에 상세 정보가 표시되며, 스크롤해 확인할 수 있습니다.
-
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/board.jpg"><img src="assets/readme/guides/v3.2.26/board.jpg" alt="3.2.26 mobile map and details" width="360" /></a>
-</p>
-
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/wide.jpg"><img src="assets/readme/guides/v3.2.26/wide.jpg" alt="3.2.26 wide map — undistorted compass and decoration" width="640" /></a>
-</p>
-
-### 지도판
-
-
-
-| 표시 | 기능 |
-|---|---|
-| **장소 노드** | 장소의 현재 분위기, 주변 인물과 퀘스트를 엽니다. |
-| **현재 위치 강조** | 주인공 두 사람의 실제 현재 위치입니다. 다른 장소를 눌러도 움직이지 않습니다. |
-| **선택 장소 강조** | 사용자가 지금 열어 본 장소입니다. 실제 현재 위치와 별도로 표시됩니다. |
-| **장소 옆 숫자** | 해당 장소에서 확인할 수 있는 퀘스트 수입니다. |
-| **👣 발자국 / 위치 신호 / 인물 표식** | 지도에 포착된 인물의 이름과 현재 상태를 확인합니다. |
-| **떠 있는 이모지** | 탐색으로 새로 드러난 인물·동물·물건·편지·문·소포 등을 엽니다. |
-| **오른쪽 위 `🪄` / `📡` / `⌕`** | 현재 지도에 아직 표시되지 않은 것을 별도 요청으로 탐색합니다. |
-| **지도판 아래 핸들** | 위아래로 드래그해 지도판의 높이를 조절합니다. |
-
-세 테마는 각자의 장식용 SVG 지도 배경을 사용합니다. 배경은 실제 도로나 RP 지리를 뜻하지 않습니다. 지도판 크기가 바뀌어도 나침반·건축 삽화와 레이더는 원래 비율을 유지합니다. Around는 배경을 비율에 맞게 채우므로 화면에 따라 가장자리 일부가 잘릴 수 있습니다. 장소는 모델이 만든 이모지와 이름, 기존의 자유로운 지도 좌표 흐름을 유지합니다. 화면 배치가 달라질 때 표식 크기와 충돌을 확인하며, 매우 밀집해 공간에 들어가지 않는 표식은 표식 목록에서 열 수 있습니다.
-
-**지도판 아래 버튼:** 인물·발견은 각 표식의 표시만 전환하며 저장 데이터나 AI 호출은 바꾸지 않습니다. 전체 퀘스트는 장소별 퀘스트와 상세·보상을 모아 보고 해당 장소로 이동합니다. 현재 위치 버튼은 RP 위치를 바꾸지 않고 실제 현재 장소의 상세 화면으로 돌아갑니다. 퀘스트 카드에서 기존 수첩 규칙에 따라 개별 수집·반영·해제가 가능합니다.
-
-지도 위쪽에는 현재 구역, 시간대와 장면 요약이 표시됩니다. **S.H.I.E.L.D. Field Locator (MCU AU)**에서는 지도를 마지막으로 확인한 시각도 함께 표시됩니다.
-
-### 상단 버튼
-
-Font Awesome 조작 버튼은 장면 설명 아래, 지도판 바로 위에 우측 정렬되어 있습니다. 아래는 표시 순서에 따른 기능입니다.
-
-
-
-| 버튼 | 기능 |
-|---|---|
-| **이어서 갱신 (순환 화살표)** | 최근 RP와 기존 지도를 함께 읽어 세계를 이어 갱신합니다. 이름이 일치하는 장소·인물·퀘스트의 식별 정보를 이어가며, 지도에 제안된 사건을 자동으로 확정하지 않습니다. 직전 지도도 보관됩니다. |
-| **새 지도 생성 (＋가 붙은 문서)** | 확인 후 기존 지도와 별도로 새 지도를 생성합니다. 수첩과 이미 반영한 문맥은 유지하며, 직전 지도는 한 번 복원할 수 있습니다. |
-| **직전 지도 복원 (되돌리기 화살표)** | 전체 지도 또는 장소 하나를 새로고침하기 직전의 지도로 되돌아갑니다. 복원은 한 번만 사용할 수 있습니다. |
-| **검색 (돋보기)** | 인물의 위치를 찾거나 현재 RP에 어울리는 장소를 검색합니다. |
-| **수첩 (책)** | 반영·수집한 정보와 추적 중인 인물을 관리하는 수첩을 엽니다. |
-| **지도 메모리 (뇌)** | 현재 지도와 현재 위치, 장소, 퀘스트, 반영 상태, 발견 개수, 저장된 반영 데이터와 활성 반영 항목 개수를 요약해서 봅니다. |
+- 현재 채팅에 저장된 지도가 있으면 그대로 다시 엽니다.
+- 저장된 지도가 없을 때만 최근 RP를 읽어 새 지도를 만듭니다.
+- 지도 창을 닫아도 진행 중인 생성은 계속됩니다.
+- 생성 중 다른 채팅으로 이동하거나 확장을 끄면, 늦게 도착한 결과가 다른 채팅에 저장되지 않도록 취소됩니다.
 
 ---
 
-## 🏛️ 장소
+### 3. 지도판 확인
 
-장소 노드를 누르면 장소 정보가 열립니다.
+지도 위쪽에는 현재 구역, 시간대와 장면 요약이 표시됩니다.<br />S.H.I.E.L.D.에서는 마지막 확인 시각도 함께 표시됩니다.<br />넓은 데스크톱 창에서는 지도판 옆에, 좁거나 낮은 창과 태블릿과 모바일에서는 지도판 아래에 상세 정보가 열립니다.
 
-| 확인할 수 있는 내용 | 설명 |
-|---|---|
-| **현재 상황** | 공간의 분위기와 지금 벌어지고 있는 움직임을 보여줍니다. |
-| **주변 인물** | 현재 이 장소에 있는 인물이나 무리를 보여줍니다. |
-| **퀘스트** | 이 장소에서 이어갈 수 있는 사건과 예상 보상을 보여줍니다. |
+![지도 사용 안내](assets/readme/guide/ko/mobile-map-wide.webp)
 
-장소 카드의 `🔄`는 **선택한 장소만 다시 확인**합니다. 전체 지도를 새로 만드는 버튼이 아닙니다.
+[원본 화면 보기](assets/readme/guides/v3.2.26/wide.jpg)
 
-장소 새로고침은 출력 모드와 관계없이 최대 6,500토큰의 본 요청을 사용하며, 해당 장소의 퀘스트는 0~1개를 목표로 다시 확인합니다. 새로고침한 장소의 이모지를 검수하는 최대 600토큰의 별도 선택 요청이 추가될 수 있습니다.
+**장소**
 
-`📓 반영`에서는 장소 전체와 퀘스트를 함께 반영하거나, 원하는 퀘스트만 따로 선택할 수 있습니다.
+누르면 현재 상황, 주변 인물과 퀘스트가 열립니다.<br />장소 옆 숫자는 그곳에서 확인할 수 있는 퀘스트 수입니다.
 
----
+**현재 위치와 선택한 장소**
 
-## ✨ 퀘스트
+현재 위치는 주인공 두 사람이 실제로 있는 장소입니다.<br />선택한 장소는 사용자가 지금 열어 본 곳이며, 다른 장소를 확인해도 실제 현재 위치는 바뀌지 않습니다.<br />지도판 아래 <b>현재 위치</b>를 누르면 해당 장소를 다시 확인할 수 있습니다.<br />RP 속 실제 위치는 바뀌지 않습니다.
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/quest-overview.jpg"><img src="assets/readme/guides/v3.2.26/quest-overview.jpg" alt="전체 퀘스트와 개별 반영" width="640" /></a>
-</p>
+**발자국, 위치 신호, 인물 표식**
 
-지도는 주인공 두 사람이 지금 하고 있는 일을 퀘스트로 다시 적는 대신, 같은 시각 다른 장소에서 진행 중인 사건을 중심으로 제안합니다.
+지도에 잡힌 인물의 위치와 상태를 엽니다.
 
-- **기본:** 다른 장소의 독립 퀘스트 3~4개 + 주인공의 이전 행동에서 생긴 외부 반응 0~1개
-- **절약:** 다른 장소의 독립 퀘스트 2개 + 주인공의 이전 행동에서 생긴 외부 반응 0~1개
+**떠 있는 이모지**
 
-주인공과 직접 관련된 외부 반응이 확인되지 않으면 해당 자리는 비워 둡니다. 독립 퀘스트는 주인공이 가지 않아도 조연·집단·기관·지역의 사정에 따라 이미 진행되고 있으며, 나중에 소식을 듣거나 현장에 가서 참여할 수 있는 사건입니다.
+탐색으로 발견한 동물, 물건, 편지, 문과 소포 등을 엽니다.
 
-퀘스트에는 다음 내용이 표시됩니다.
+**지도판 아래 손잡이**
 
-- 퀘스트 내용과 현재 상황
-- 퀘스트가 연결된 장소
-- 진행하면서 확인할 수 있는 상황과 선택지
-- 실제 RP에서 사용할 수 있는 물건, 열쇠, 장비, 출입 권한, 약속, 도움이나 정보 등의 구체적인 예상 보상
+위아래로 끌어 지도판 높이를 조절합니다.
 
-퀘스트는 자동으로 RP에 시작되지 않습니다. 원하는 퀘스트를 직접 반영했을 때만 다음 답변에 참고됩니다.
+지도판 아래 <b>인물</b>과 <b>발견</b> 버튼으로 각 표식을 켜거나 끌 수 있습니다.<br />표시만 바뀌며 AI 호출이나 데이터 저장은 발생하지 않습니다.<br />수첩과 RP 반영 정보도 그대로 남습니다.<br />인물과 발견 표식은 원래 지도 위치 흐름에 맞춰 개별적으로 표시합니다.<br />화면이 매우 좁거나 표식이 밀집해 모두 놓기 어려운 경우 지도판 아래 <b>표식 목록</b>에서 나머지도 열어 볼 수 있습니다.
 
----
+#### 상단 버튼
 
-## 👣 인물 위치 신호
+조작 버튼은 장면 설명 아래, 지도판 바로 위 오른쪽에 있습니다.<br />아래는 표시 순서에 따른 기능입니다.
 
-지도 위의 발자국, 위치 신호 또는 인물 표식을 누르면 해당 인물의 현재 상태를 확인합니다.
+**이어서 갱신 (순환 화살표)**
 
-| 확인할 수 있는 내용 | 예시 |
-|---|---|
-| **기본 정보** | 이름, 성별, 나이, 현재 위치와 기분 |
-| **관계** | 유저와의 관계 및 친밀도, 최근 마주친 순간 |
-| **현재 상태** | 지금 하고 있는 행동과 생각 |
-| **인벤토리** | 현재 가지고 있는 물건이나 단서 |
-| **따라갈 만한 단서** | 이 인물로 이어갈 수 있는 장면 후보 |
+최근 RP와 기존 지도를 함께 읽어 세계를 이어 갱신합니다.<br />이름이 일치하는 장소, 인물, 퀘스트의 식별 정보를 유지하며, 지도에서 제안한 사건을 자동으로 확정하지 않습니다.
 
-현재 지도 신호와 맞는 상세 정보가 없는 발자국을 확인할 때는 최대 5,000토큰을 사용해 현재 상태를 생성하고 저장합니다. 연령 근거가 모호하거나 확립된 설정과 충돌하면 최대 700토큰의 짧은 보조 확인을 한 번 추가할 수 있습니다.
+**새 지도 생성 (＋가 붙은 문서)**
 
-`👁 이후 동선 추적`을 누르면 수첩의 추적 목록에 추가됩니다. 추적 목록의 **지금 어디 있지?**는 최대 5,000토큰을 사용해 최근 위치와 행동을 갱신합니다.
+확인 후 기존 지도와 별도로 새 지도를 생성합니다.<br />수첩과 이미 반영한 정보는 유지되며 직전 지도는 한 번 복원할 수 있습니다.
 
-**👣 동선 지도 보기**는 현재 지도에 실제로 존재하는 장소 이름과 추적 기록을 대응해 위치를 연결합니다. 실선은 높은 신뢰도의 기록 지점을, 점선은 추정이 포함된 연결을 나타냅니다. 실제 도로·이동 경로가 확인됐다는 뜻은 아니며 지도에서 찾을 수 없는 장소는 이어 그리지 않습니다.
+**직전 지도 복구 (되돌리기 화살표)**
+
+전체 지도 또는 장소 하나를 새로고침하기 직전 상태로 되돌립니다.
+
+**검색 (돋보기)**
+
+인물의 위치를 찾거나 현재 RP에 어울리는 장소를 검색합니다.
+
+**수첩 (책)**
+
+반영하거나 수집한 정보와 추적 중인 인물을 관리합니다.
+
+**지도 메모리 (뇌)**
+
+현재 지도에 저장된 장소, 퀘스트와 반영 상태를 요약해서 봅니다.
 
 ---
 
-## 🪄 반영 방식
+### 4. 미니맵의 장소, 인물, 퀘스트 확인
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/location-apply.jpg"><img src="assets/readme/guides/v3.2.26/location-apply.jpg" alt="Location and quest application modes" width="640" /></a>
-</p>
+![지도 사용 안내](assets/readme/guide/ko/mobile-map-location.webp)
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/notebook-confirm.jpg"><img src="assets/readme/guides/v3.2.26/notebook-confirm.jpg" alt="Confirmation for saving to the notebook" width="640" /></a>
-</p>
+[원본 화면 보기](assets/readme/guides/v3.2.26/board.jpg)
 
-장소, 퀘스트, 인물, 발견과 검색 장소는 같은 방식으로 관리합니다.
+#### 장소
 
-| 버튼 | 기능 |
-|---|---|
-| `🪄` | 선택한 정보를 다음 답변부터 배경 정보로 반영합니다. |
-| `👤` | 캐릭터가 해당 정보를 먼저 알아차리도록 반영합니다. |
-| `🧍` | 유저가 해당 정보를 먼저 알아차리도록 반영합니다. |
-| `📓` | RP에는 반영하지 않고 수첩에만 저장합니다. 장소에 연결 퀘스트가 있으면 **장소만 / 장소와 퀘스트 함께** 중 선택할 수 있습니다. |
-| `🗑️` | 반영 설정만 해제합니다. 지도에 표시된 원본 항목은 유지됩니다. |
+장소를 누르면 그곳의 <b>현재 상황, 주변 인물, 퀘스트</b>가 열립니다.<br />장소 카드 안의 <code>🔄</code>는 선택한 장소 하나만 다시 확인합니다.<br />상단의 전체 지도 새로고침과는 다릅니다.
 
-반영을 선택한 정보만 실리태번의 확장 프롬프트를 통해 다음 AI 답변에 참고됩니다. 입력창에 문장이 자동으로 붙지는 않습니다.
+#### 인물
 
+발자국, 위치 신호, 인물 표식을 누르면 현재 위치와 행동, 관계, 소지품과 이어갈 만한 단서를 확인할 수 있습니다.<br />이름과 위치만 저장된 인물은 처음 열 때 상세 정보를 생성해 저장합니다.<br />현재 지도 신호와 상세 정보가 더 이상 일치하지 않으면 다시 생성할 수 있습니다.
 
+#### 퀘스트
+
+주인공 두 사람이 지금 하는 일을 다시 적기보다, 같은 시각 다른 장소에서 이미 진행 중인 사건을 중심으로 제안합니다.<br />현재 상황, 참여할 수 있는 지점과 물건, 장비, 출입 권한, 약속, 도움, 정보 등의 예상 보상이 함께 표시됩니다.<br />지도판 아래 <b>퀘스트</b>를 누르면 모든 장소의 퀘스트와 반영 상태를 한꺼번에 확인할 수 있습니다.<br />목록에서 장소 이름을 누르면 그곳으로 이동합니다.<br />장소 상세와 전체 퀘스트 목록에서 원하는 퀘스트의 반영 방식을 개별적으로 선택할 수 있습니다.
+
+<b>읽기만 했을 때 RP에 들어가지는 않습니다.</b><br />필요한 항목의 반영 방식을 직접 선택해야 합니다.
 
 ---
 
-## 🪄 Revelio / 📡 주변 상황 탐색 / ⌕ 주변 탐색
+### 5. 반영할지, 수첩에만 넣을지 정하기
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/discover-trigger.jpg"><img src="assets/readme/guides/v3.2.26/discover-trigger.jpg" alt="Revelio confirmation" width="640" /></a>
-</p>
+![지도 사용 안내](assets/readme/guide/ko/mobile-map-apply.webp)
 
-<p align="center">
-  <a href="assets/readme/guides/v3.2.26/discovery-detail.jpg"><img src="assets/readme/guides/v3.2.26/discovery-detail.jpg" alt="Discovery details and evidence level" width="640" /></a>
-</p>
+[원본 화면 보기](assets/readme/guides/v3.2.26/location-apply.jpg)
 
-새로 생성된 발견에는 **RP에서 확인 / 추정 / 소문** 근거 표시를 붙입니다. 최근 RP의 실제 내용과 근거가 연결되는 경우에만 '확인'으로 분류하고, AI가 이전에 생성한 지도 설명만으로 사실을 확정하지 않습니다. 표시와 근거 설명은 AI의 분류 결과이며 사실 보증이 아닙니다. 추정이나 소문을 RP에 반영하더라도 확정 사실로 취급하지 않도록 지시합니다.
+![지도 사용 안내](assets/readme/guide/ko/mobile-map-quests.webp)
 
+[원본 화면 보기](assets/readme/guides/v3.2.26/quest-overview.jpg)
 
+![지도 사용 안내](assets/readme/guide/ko/mobile-map-notebook.webp)
 
-지도판 오른쪽 위의 버튼을 누르면 현재 지도에 아직 표시되지 않은 구체적인 존재·물건·메시지·장소의 변화·진행 중인 사건의 징후를 별도의 AI 요청으로 확인합니다.
+[전체 화면 보기](assets/readme/guides/v3.2.26/notebook-confirm.jpg)
 
-| 지도 테마 | 버튼과 기능 이름 | 생성 분량 |
-|---|---|---|
-| **Marauder's Map (HP AU)** | `🪄` **Revelio** | 기본 5~7개·최대 5,000토큰 / 절약 3~5개·최대 2,500토큰 |
-| **S.H.I.E.L.D. Field Locator (MCU AU)** | `📡` **주변 상황 탐색** | 기본 5~7개·최대 5,000토큰 / 절약 3~5개·최대 2,500토큰 |
-| **Around** | `⌕` **주변 탐색** | 기본 5~7개·최대 5,000토큰 / 절약 3~5개·최대 2,500토큰 |
+**🪄 배경 반영**
 
-표의 개수는 목표 범위입니다. 중복되거나 형식이 맞지 않는 결과는 제외하므로 실제 표시 수는 더 적을 수 있습니다.
+선택한 정보를 이후 RP의 배경으로 전달합니다.
 
-탐색 결과는 실제 대상에 맞는 이모지로 지도 위에 표시됩니다. 동물은 `🐾`·`🐈`, 편지는 `✉️`·`💌`, 인물은 `👤`, 문은 `🚪`, 소포는 `📦`처럼 이모지만 보고도 무엇을 발견했는지 짐작할 수 있게 생성됩니다.
+**👤 캐릭터에게 반영**
 
-표식을 누르면 아래 내용을 확인할 수 있습니다.
+캐릭터가 해당 정보를 먼저 알아차리도록 전달합니다.
 
-- 지금 발견한 정확한 대상과 상태
-- 이대로 두면 곧 벌어질 변화
-- 확인·접근·도움·중단·추적 등 해볼 수 있는 행동 2~3개
-- 관련 인물이 있다면 그 인물
+**🧍 유저에게 반영**
 
-원하는 발견만 기존 장소·퀘스트와 같은 방식으로 반영하거나 수첩에만 수집할 수 있습니다.
+유저가 해당 정보를 먼저 알아차릴 수 있도록 전달합니다.
 
-발견 상세의 **현재 지도에서 숨기기**는 해당 표식을 현재 지도판에서만 치웁니다. 이미 수첩에 수집하거나 RP에 반영한 정보는 그대로 유지됩니다.
+**📓 수첩에만 수집**
 
-다시 탐색하면 아직 수집하지 않은 기존 표식은 새 결과로 교체됩니다. 이미 수집하거나 반영한 발견은 수첩에 남습니다.
+RP에는 넣지 않고 보관만 합니다.<br />연결 퀘스트가 있는 장소를 수집할 때는 장소만 수집할지, 장소와 퀘스트를 함께 수집할지 선택할 수 있습니다.
+
+**🗑️ 반영 해제**
+
+반영 설정을 풉니다.<br />지도 원본 항목은 남습니다.
+
+<b>직접 반영한 정보만 다음 RP에 들어갑니다.</b><br />수첩에만 저장한 정보는 주입되지 않습니다.<br />반영 내용은 입력창에 붙지 않고, 다음 답변을 만들 때 확장 프롬프트의 배경 정보로 전달됩니다.
 
 ---
 
-## 🔎 인물·장소 검색
+### 6. 더 찾고 싶을 때 탐색
 
-`🔎`를 누르면 **인물 찾기**와 **장소 찾기** 탭을 선택할 수 있습니다.
+![지도 사용 안내](assets/readme/guide/ko/mobile-map-discover.webp)
 
-### 인물 찾기
+[전체 화면 보기](assets/readme/guides/v3.2.26/discover-trigger.jpg)
 
-이름을 입력하면 먼저 현재 지도에 저장된 발자국·위치 신호와 장소별 인물 목록을 확인합니다. 저장된 발자국 상세 정보는 현재 지도 신호와 여전히 일치할 때만 그대로 보여주며, 지도 갱신 뒤 낡아진 상세 정보는 다시 생성합니다. 장소별 인물 목록에 이름만 있는 경우에는 그 위치를 유지한 채 현재 행동과 소지품·단서를 한 번 자세히 확인합니다.
+![지도 사용 안내](assets/readme/guide/ko/mobile-map-discovery.webp)
 
-지도에 없는 인물은 현재 RP의 세계관·시점·역할·동선을 바탕으로 위치와 행동을 별도로 찾습니다.
+[원본 화면 보기](assets/readme/guides/v3.2.26/discovery-detail.jpg)
 
-- **기본 모드:** 최대 2,500토큰
-- **절약 모드:** 최대 1,500토큰
+지도판 오른쪽 위의 버튼을 누르면 현재 지도에 아직 표시되지 않은 구체적인 대상과 변화를 별도 요청으로 찾습니다. 
 
-연령 근거가 모호하거나 확립된 설정과 충돌하면 최대 700토큰의 짧은 보조 확인을 한 번 추가할 수 있습니다.
+테마에 따라 🪄 Revelio, 📡 주변 상황 탐색, 🔎 주변 탐색으로 표시됩니다.
 
-인물 검색 기록은 수첩에 자동으로 저장됩니다. `지도에 표시`는 검색 결과를 위치 신호와 인물 정보에 저장합니다. 저장된 상세 정보가 현재 위치 신호와 일치하는 동안에는 그 표식을 다시 눌러도 같은 정보를 만들기 위한 AI 요청을 한 번 더 보내지 않습니다. `👁 이후 동선 추적`은 이후 RP가 진행된 뒤 새 위치와 동선을 다시 확인할 때 사용합니다.
+기본 모드는 5\~7개, 절약 모드는 3\~5개의 발견을 목표로 만듭니다.<br />중복이나 형식 오류가 있으면 실제 개수는 더 적을 수 있습니다.<br />각 항목에는 무엇을 발견했는지, 지금 어떤 상태인지, 그대로 두면 무엇이 달라지는지와 해볼 수 있는 행동이 표시됩니다.
 
-수첩에서 이전 인물 검색 기록을 다시 열거나 삭제할 수 있습니다. 검색 기록을 삭제해도 이미 추적 중이거나 별도로 반영·수집한 인물 정보는 유지됩니다.
+새로운 발견물은 <b>RP에서 확인 / 추정 / 소문</b>으로 근거 수준을 표시합니다.<br />직접 RP에서 확인한 내용과 연결되는 경우에만 확인으로 분류하고, 이전 AI 지도 설명만으로 사실을 확정하지 않습니다.<br />이 구분 역시 AI 판단이므로 사실을 보증하는 것은 아닙니다.<br />추정이나 소문을 반영하더라도 확정 사실로 취급하지 않도록 전달합니다.
 
-`지도에 표시`를 눌렀을 때 검색된 구체 장소가 기존 지도에 없으면 검색 결과용 장소 노드를 추가하고 그 노드에 인물 신호를 놓습니다. 지도에 장소가 이미 12개 있어 새 노드를 추가할 수 없는 경우에는 다른 장소에 잘못 붙이지 않고 추가할 수 없다고 안내합니다.
-
-나이와 학년은 이름만으로 정하지 않고, RP와 캐릭터 카드의 명시 정보, 현재 세계의 시점·연도, 학년·직함·역할과 확립된 인물의 연대기를 함께 사용합니다.
-
-### 장소 찾기
-
-현재 RP의 세계관과 장면에 어울리는 장소를 찾습니다.
-
-장소 검색은 최대 5,000토큰을 사용하며 최소 3개의 후보를 요청합니다.
-
-빠른 검색으로 **맛집, 데이트 명소, 요즘 핫플레이스, 산책 코스**를 고르거나 원하는 조건을 직접 입력할 수 있습니다.
-
-검색 결과에는 다음 내용이 표시될 수 있습니다.
-
-- 장소 이름과 위치
-- 짧은 소개와 미니 리뷰
-- 유명한 이유와 시그니처
-- 예상 시나리오와 가능한 장면
-
-마음에 드는 장소는 바로 반영하거나 `📓` 수첩에 수집할 수 있습니다. `🗑️`를 누르면 해당 검색 결과와 연결된 수집·반영 설정도 함께 삭제됩니다.
+발견물은 실제 대상에 맞는 이모지로 지도 위에 놓입니다.<br />다시 탐색하면 아직 수집하지 않은 표식은 새 결과로 바뀌고, 이미 수집하거나 반영한 항목은 수첩에 남습니다.<br />발견 상세에서 현재 지도에서 숨기기를 선택하면 지도 표식만 치우며 수첩과 RP 반영 정보는 유지됩니다.
 
 ---
 
-## 👁 인물 추적
+### 7. 필요한 인물이나 장소 검색
 
-인물 정보에서 `👁 이후 동선 추적`을 누르면 수첩에서 이후 위치와 동선을 다시 확인할 수 있습니다.
+아래는 챱츄의 실제 RP 사용 예시입니다.
 
+![챱츄 후드리챱챱](assets/readme/guide/ko/map-guide-n13.webp)
 
+*챱츄 후드리챱챱*
 
-| 기능 | 설명 |
-|---|---|
-| **지금 어디 있지?** | 현재 RP를 다시 읽어 인물의 위치와 행동을 갱신합니다. |
-| **이전 동선** | 이전에 확인한 위치와 행동 기록을 펼쳐봅니다. |
-| **반영 버튼** | 인물의 최근 동선과 현재 상태를 다음 답변에 반영합니다. |
-| **추적 해제** | 추적 목록에서 인물을 삭제합니다. |
+상단의 <code>🔎</code>를 누르면 <b>인물 찾기</b>와 <b>장소 찾기</b>가 열립니다.
+
+**인물 찾기**
+
+현재 지도에 있는 인물부터 확인합니다.<br />상세 정보가 있으면 그대로 보여 주고, 이름이나 위치만 있으면 그 위치를 유지한 채 현재 행동과 소지품을 한 번 자세히 확인합니다.<br /><br />지도에 없는 인물은 현재 RP의 세계, 시점, 역할과 동선을 바탕으로 찾습니다.<br /><b>지도에 표시</b>를 누르면 검색된 장소에 위치 신호를 놓고, 그 장소가 지도에 없다면 검색 결과용 장소도 함께 추가합니다.
+
+**장소 찾기**
+
+<b>맛집, 데이트 명소, 요즘 핫플레이스, 산책 코스</b>를 빠르게 고르거나 원하는 조건을 직접 적습니다.<br /><br />검색 결과에는 장소 소개, 유명한 이유, 시그니처와 가능한 장면이 표시될 수 있습니다.
+
+인물 검색 기록은 수첩에 자동으로 저장됩니다.<br /><b>계속 추적</b>은 RP가 진행된 뒤 새 위치를 다시 확인할 때 사용합니다.<br />검색한 인물이나 장소도 자동으로 RP에 들어가지는 않습니다.
+
+![평화로운 DKU에서 볼드모트를 찾아보겠습니다](assets/readme/guide/ko/map-guide-n14.webp)
+
+*평화로운 DKU에서 볼드모트를 찾아보겠습니다*
+
+![중2병](assets/readme/guide/ko/map-guide-n15.webp)
+
+*중2병*
+
+![그래라](assets/readme/guide/ko/map-guide-n16.webp)
+
+*그래라*
+
+![검색된 인물을 ‘지도에 표시’를 누르면 기어이 지도 위로 나타나 버립니다…](assets/readme/guide/ko/map-guide-n17.webp)
+
+*검색된 인물을 ‘지도에 표시’를 누르면 기어이 지도 위로 나타나 버립니다…*
 
 ---
 
-## 📓 수첩 관리
+### 8. 수첩과 추적 목록 관리
 
-수첩에서는 다음 정보를 한곳에서 관리합니다.
+앞서 검색한 인물을 수첩에서 확인하는 RP 사용 예시입니다.
 
-- 반영하거나 수집한 장소와 퀘스트
-- 탐색으로 수집한 발견
-- 반영하거나 수집한 인물 정보
+![수첩에 기록된 DKU의 볼드모트](assets/readme/guide/ko/map-guide-n18.webp)
+
+*수첩에 기록된 DKU의 볼드모트*
+
+#### 수첩에서 보는 것
+
+- 반영하거나 수집한 장소, 퀘스트, 발견물과 인물 정보
 - 추적 중인 인물과 이전 동선
 - 인물 검색 기록
 - 수집한 장소 검색 결과
 
-수첩에 저장한 항목은 나중에 반영 방식을 바꾸거나 삭제할 수 있습니다.
+수집한 항목은 나중에 반영 방식으로 바꾸거나 삭제할 수 있습니다.<br />같은 원본을 다시 저장하면 최신 내용으로 갱신되며, 고유한 수집 항목이 개수 때문에 자동으로 삭제되지는 않습니다.
 
-수집하거나 반영한 고유 항목은 개수 제한 때문에 자동으로 삭제되지 않습니다. 같은 원본 항목을 다시 저장하면 최신 내용으로 갱신됩니다.
+#### 인물 추적
 
-아직 수집하지 않은 장소 검색 결과는 최대 24개만 보관하고, 발견 중복 확인 기록은 최근 30개를 사용합니다. 이 임시 기록 한도는 사용자가 직접 수집하거나 반영한 고유 항목의 보존과 별개입니다.
+인물 정보에서 <b>추적</b>을 누르면 수첩에서 이후 위치와 동선을 다시 확인할 수 있습니다.<br /><b>지금 어디 있지?</b>는 최근 RP를 읽어 위치와 행동을 갱신하고, <b>이전 동선</b>에서는 앞서 확인한 기록을 펼쳐봅니다.
 
----
+<b>동선 지도 보기</b>를 누르면 현재 지도에 있는 장소와 추적 기록을 대응해 연결합니다.<br />실선은 신뢰도가 높은 기록 지점, 점선은 추정이 포함된 연결을 나타냅니다.<br />실제 도로가 확인됐다는 뜻은 아니며 지도에 없는 장소는 이어 그리지 않습니다.
 
-## 🧠 저장되는 정보
+<b>현재 지도와 직전 지도는 채팅별로 저장됩니다.</b><br />수첩과 추적 정보는 서버 사용자별 캐릭터 공용 JSON 파일(`files/map-notebook-<해시>.json`)에 저장되어 같은 캐릭터의 다른 채팅과 PC와 모바일에서도 이어서 볼 수 있습니다.
 
-| 구분 | 저장 범위 |
-|---|---|
-| **현재 지도와 직전 지도** | 현재 채팅에만 저장됩니다. 다른 채팅의 지도와 섞이지 않습니다. |
-| **수첩과 추적 정보** | 실리태번 서버의 캐릭터별 공용 수첩 JSON 파일에 저장되어 같은 캐릭터의 여러 채팅과 PC·모바일에서 공유됩니다. |
-| **지도 메모리 `🧠`** | 현재 지도와 현재 위치, 생성 시각, 장소, 퀘스트, 반영 상태, 발견 개수, 저장된 반영 데이터와 활성 반영 항목 개수를 요약해서 보여줍니다. |
-
-공용 수첩은 `SillyTavern/data/<사용자>/files/map-notebook-<해시>.json`에 캐릭터별로 저장되고, `map-notebook-index-v1.json`으로 목록을 관리합니다. 기존 `settings.json`의 공용 수첩은 서버 파일 업로드·재읽기·원본 백업 검증이 완료된 뒤에만 설정에서 정리합니다. 복구용 `map-notebook-legacy-*.json` 파일은 삭제하지 않습니다. settings.json에는 가벼운 설정과 초기화 기록만 남습니다. 파일 누락·확인된 이전 버전 충돌·네트워크 오류가 발생하면 작업을 중단합니다. 3.2.15부터 정확한 캐릭터·그룹 식별자를 사용하고, 기존 파일은 보존하며 유일하게 대응되는 항목만 이전합니다. 공용 수첩 변경 시 검증된 복구 파일도 저장합니다. 실리태번 기본 파일 API는 기기 간 원자적 버전 비교 저장을 지원하지 않으므로 한 기기에서만 편집하고 다른 기기는 새로고침 후 수정해 주세요. 복구 파일 안내는 MAP_NOTEBOOK_STORAGE.md를 참고하세요. 현재 지도와 직전 지도는 계속 해당 채팅의 메타데이터에 저장됩니다.
-
-지도 확장은 `localStorage`나 `IndexedDB`에 지도 데이터나 디버그 로그를 저장하지 않습니다.
-
-전체 지도나 장소 하나를 새로고침하면 바로 전 상태가 `↩️` 직전 지도에 저장됩니다. 직전 지도는 현재 채팅에 하나만 유지되며, 복원하면 해당 스냅샷이 사라져 같은 두 지도를 반복해서 왕복하지 않습니다.
+기존 settings.json의 공용 수첩은 새 파일과 복구 백업을 검증한 뒤에만 정리합니다.<br />파일이 누락됐거나 이전 버전과의 충돌이나 저장 오류가 확인되면 저장을 중단합니다.<br />다른 기기에서 거의 동시에 저장하면 마지막 변경이 현재 수첩에 표시될 수 있으며, 각 변경은 복구본에 남습니다.<br />다른 기기에서 수정했다면 새로고침 후 사용해 주세요.
 
 ---
 
-## 🤖 AI 요청이 발생하는 기능
+### 9. 필요할 때 새로고침하거나 되돌리기
 
-| 기능 | 처리 방식 |
-|---|---|
-| **저장된 지도·장소 열기** | 저장된 정보를 그대로 표시합니다. |
-| **지도 이어서 갱신 / 새 지도 생성** | 둘 다 최근 RP를 읽습니다. 이어서 갱신은 기존 지도도 참고해 연속성을 유지하고, 새 지도 생성은 기존 지도와 별도로 구성합니다. |
-| **장소 새로고침 `🔄`** | 선택한 장소의 상황, 주변 인물과 퀘스트를 새로 확인합니다. |
-| **현재 지도에 있는 인물 찾기 `🔎`** | 현재 위치 신호와 일치하는 상세 정보는 그대로 표시합니다. 상세 정보가 없거나 낡았거나 이름과 기본 위치만 있으면 상세 상태를 다시 생성합니다. |
-| **지도에 없는 인물 찾기 `🔎`** | 현재 RP를 읽어 인물의 위치와 행동을 별도로 찾습니다. |
-| **장소 찾기 `🔎`** | 입력한 조건과 현재 세계관에 맞는 장소를 생성합니다. |
-| **Revelio `🪄`·주변 상황 탐색 `📡`·주변 탐색 `⌕`** | 지도에 아직 표시되지 않은 구체적인 대상과 변화를 별도 요청으로 생성합니다. |
-| **현재 신호와 맞는 상세 정보가 없는 발자국·위치 신호 확인** | 이름과 기본 위치를 바탕으로 상세 상태를 생성해 저장합니다. 지도 신호가 달라지면 다시 요청할 수 있습니다. |
-| **추적 인물의 ‘지금 어디 있지?’** | 최근 RP를 읽어 해당 인물의 위치와 행동을 갱신합니다. |
-| **반영·수집·추적 설정 변경** | 저장 방식과 다음 답변 반영 여부만 갱신합니다. |
+**상단 지도 이어서 갱신**
+
+최근 RP와 기존 지도를 읽어 세계를 이어 갱신합니다.
+
+**새 지도 생성**
+
+확인 후 기존 지도와 별도로 새 지도를 만듭니다.<br />수첩과 RP 반영 정보는 그대로 남습니다.
+
+**장소 카드의 🔄**
+
+선택한 장소 하나만 다시 확인합니다.
+
+**↩️**
+
+전체 지도 또는 장소 하나를 새로고침하기 직전 상태로 되돌립니다.
+
+직전 지도는 현재 채팅에 하나만 남습니다.<br />되돌리기를 사용하면 그 복구 기록은 사라집니다.
+
+<b>캐릭터 공용 지도 데이터 정리</b>도 확장 관리에서 사용할 수 있습니다.<br />정리할 캐릭터를 선택하면 해당 캐릭터의 <b>수첩과 반영 정보, 발자국 상세, 추적 인물과 이전 동선, 장소 추천, 인물 검색 기록</b>을 지웁니다.<br />대신 각 채팅에 저장된 현재 지도, 직전 지도, 발견 표식은 그대로 두고, 지도 테마와 API 연결 설정도 유지합니다.<br />현재 캐릭터의 RP 반영 정보는 정리 직후 다음 답변의 참고 맥락에서도 빠집니다.
 
 ---
 
-## ⚠️ 참고사항
+### AI가 호출되는 순간
 
-- 지도 내용은 현재 RP와 캐릭터 정보를 바탕으로 생성되며, RP에 직접 나오지 않은 내용은 AI가 추정하거나 새로 만들어 추가할 수 있습니다.
-- 지도 창만 닫으면 생성은 계속됩니다. 다른 채팅으로 이동하거나 확장을 비활성화하거나 페이지를 나가거나 새로고침하면 진행 중인 지도 작업이 취소됩니다.
-- 전체 지도 또는 장소 정보를 읽는 중에는 다른 새로고침 요청을 동시에 시작하지 않습니다.
-- 인물 검색이나 발자국 상세 정보를 읽는 동안 지도가 갱신되면, 이전 지도 기준으로 늦게 도착한 결과는 현재 지도에 저장되지 않습니다.
+- <b>AI를 사용함:</b> 새 지도 생성, 지도 이어서 갱신, 장소 새로고침, 지도에 없는 인물 찾기, 장소 찾기, 탐색, 추적 인물 갱신
+- <b>상세 정보가 없거나 현재 위치 신호와 맞지 않을 때 사용함:</b> 발자국의 상세 정보
+- <b>AI를 사용하지 않음:</b> 저장된 지도, 장소, 인물 정보 다시 열기, 반영 및 수집 방식 변경
+
+### 끝
+
+- 지도는 현재 RP와 캐릭터 정보를 바탕으로 만들지만, 직접 나오지 않은 주변 정보는 AI가 추정하거나 새로 제안할 수 있습니다.
+- 생성된 장소와 퀘스트는 확정 설정이 아닙니다.<br />마음에 드는 것만 골라 반영하면 됩니다.
+- 답변이 생성되지 않으면 선택한 연결 프로필이 아직 존재하는지와 현재 연결 상태를 먼저 확인합니다.
+- 인물 정보를 읽는 동안 지도가 새로 생성되면, 이전 지도 기준으로 늦게 도착한 결과는 현재 지도에 저장되지 않습니다.
+- 문제가 생기면 확장 설정의 디버그 로그를 복사할 수 있습니다.<br />공유하기 전 대화 내용이나 개인 정보가 포함되어 있지 않은지 확인해서 제게 주세요.
 
 ---
 
