@@ -10871,7 +10871,7 @@ button.mma-footstep:focus-visible em {
   display:flex!important; align-items:center; justify-content:center; gap:3px!important; width:max-content!important; min-width:0!important;
   max-width:min(37%,148px)!important; height:auto!important; min-height:20px!important; padding:2px 3px!important;
   background:transparent!important; color:var(--mma-map-ink)!important; border:0!important; border-radius:3px!important;
-  box-shadow:none!important; overflow:visible!important; transform:translate(-50%,-50%)!important; animation:none!important; transition:none!important;
+  box-shadow:none!important; overflow:visible!important; transform:translate(-50%,-50%); transition:none!important;
 }
 #mma-window:is(.mma-theme-marauder,.mma-theme-modern,.mma-theme-around) #mma-map-canvas > button.mma-footstep em {
   display:block; min-width:0; max-width:100%!important; margin:0!important; padding:0 2px!important;
@@ -10888,9 +10888,8 @@ button.mma-footstep:focus-visible em {
   background:var(--mma-map-surface)!important; border-radius:3px; padding:1px 3px!important;
 }
 #mma-window.mma-theme-modern #mma-map-canvas .mma-tracker-dot {
-  flex:0 0 8px; width:8px!important; height:8px!important; box-shadow:0 0 4px #ee5f5073!important; animation:none!important;
+  flex:0 0 8px; width:8px!important; height:8px!important; box-shadow:0 0 4px #ee5f5073!important;
 }
-#mma-window.mma-theme-modern #mma-map-canvas .mma-tracker-dot::after {content:none!important}
 #mma-window.mma-theme-around #mma-map-canvas .mma-person-mark {font-size:9px; color:var(--mma-map-accent)}
 #mma-window:is(.mma-theme-marauder,.mma-theme-modern,.mma-theme-around) #mma-map-canvas > button.mma-discovery-marker {
   display:grid!important; place-items:center; width:25px!important; min-width:25px!important; height:25px!important; min-height:25px!important;
@@ -10898,7 +10897,7 @@ button.mma-footstep:focus-visible em {
   background:var(--mma-map-surface)!important; background:color-mix(in srgb,var(--mma-map-surface) 82%,transparent)!important;
   box-shadow:none!important; transform:translate(-50%,-50%)!important; animation:none!important; transition:none!important;
 }
-#mma-window #mma-map-canvas .mma-discovery-marker > span {font-size:16px!important; filter:none!important; animation:none!important}
+#mma-window #mma-map-canvas .mma-discovery-marker > span {font-size:16px!important; filter:none!important}
 #mma-window #mma-map-canvas .mma-map-discovery-trigger {
   width:31px!important; min-width:31px!important; height:31px!important; min-height:31px!important; border-radius:50%!important;
   background:var(--mma-map-surface)!important; color:var(--mma-map-accent)!important; box-shadow:none!important; border:1px solid var(--mma-map-line)!important;
@@ -10907,6 +10906,20 @@ button.mma-footstep:focus-visible em {
 #mma-window #mma-map-canvas.mma-hide-discoveries:not(.mma-marker-measuring) > button.mma-discovery-marker,
 #mma-window #mma-map-canvas:not(.mma-marker-measuring) > button.mma-marker-unplaced {display:none!important}
 #mma-window #mma-map-canvas.mma-marker-measuring > :is(.mma-node,.mma-footstep,.mma-discovery-marker) {visibility:hidden!important}
+/* Reuse the original marker motion, but measure only unanimated bounds. */
+#mma-window #mma-map-canvas.mma-marker-measuring > button.mma-footstep {
+  animation:none!important; transform:translate(-50%,-50%)!important;
+}
+#mma-window #mma-map-canvas.mma-marker-measuring .mma-tracker-dot,
+#mma-window #mma-map-canvas.mma-marker-measuring .mma-tracker-dot::after,
+#mma-window #mma-map-canvas.mma-marker-measuring .mma-discovery-marker > span {animation:none!important}
+@media (prefers-reduced-motion: reduce) {
+  #mma-window #mma-map-canvas > button.mma-footstep,
+  #mma-window #mma-map-canvas .mma-tracker-dot,
+  #mma-window #mma-map-canvas .mma-tracker-dot::after,
+  #mma-window #mma-map-canvas .mma-discovery-marker > span {animation:none!important}
+  #mma-window #mma-map-canvas .mma-tracker-dot::after {content:none!important}
+}
 #mma-window .mma-map-filters {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:2px 8px; padding:3px 0 1px;
   min-width:0; color:var(--mma-map-ink);
