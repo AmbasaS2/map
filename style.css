@@ -10897,7 +10897,7 @@ button.mma-footstep:focus-visible em {
   background:var(--mma-map-surface)!important; background:color-mix(in srgb,var(--mma-map-surface) 82%,transparent)!important;
   box-shadow:none!important; transform:translate(-50%,-50%)!important; animation:none!important; transition:none!important;
 }
-#mma-window #mma-map-canvas .mma-discovery-marker > span {font-size:16px!important; filter:none!important}
+#mma-window #mma-map-canvas .mma-discovery-marker > span {font-size:16px!important; filter:none!important; animation:none!important}
 #mma-window #mma-map-canvas .mma-map-discovery-trigger {
   width:31px!important; min-width:31px!important; height:31px!important; min-height:31px!important; border-radius:50%!important;
   background:var(--mma-map-surface)!important; color:var(--mma-map-accent)!important; box-shadow:none!important; border:1px solid var(--mma-map-line)!important;
