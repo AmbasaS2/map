@@ -10,7 +10,7 @@ const browser = [process.env.MAP_TEST_CHROME, '/usr/bin/google-chrome', '/usr/bi
     '/usr/bin/chromium-browser', '/snap/bin/chromium',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p));
 
-test('marker motion uses legacy keyframes, stops for packing, and respects reduced motion', { skip: !browser && 'Set MAP_TEST_CHROME to a Chromium executable' }, () => {
+test('person marker motion uses legacy keyframes, stops for packing, respects reduced motion, and clues stay static', { skip: !browser && 'Set MAP_TEST_CHROME to a Chromium executable' }, () => {
     const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
     const harness = `
 const check = (ok, message) => { if (!ok) throw Error(message); };
@@ -44,7 +44,8 @@ try {
             }
         } else {
             checkMotion(person, theme === 'modern' ? 'mma-tracker-float' : 'mma-step', theme === 'modern' ? 2600 : 1900);
-            checkMotion(discovery, 'mma-discovery-float', 3450);
+            check(name(discovery) === 'none', 'discovery icon must remain static: ' + theme);
+            check(name(discovery.parentElement) === 'none', 'discovery marker must remain static: ' + theme);
             if (theme === 'modern') {
                 checkMotion(dot, 'mma-modern-signal-pulse', 1800);
                 check(name(dot, '::after') === 'mma-modern-signal-ring', 'missing radar ring');
@@ -56,7 +57,7 @@ try {
         check(matrix.a === 1 && matrix.b === 0 && matrix.c === 0 && matrix.d === 1, 'packing bounds are rotated or scaled');
         if (theme === 'modern') check(name(dot) === 'none' && name(dot, '::after') === 'none', 'packing tracker animated');
         canvas.classList.remove('mma-marker-measuring');
-        if (!reduced) check(name(person) !== 'none' && name(discovery) !== 'none', 'motion did not resume: ' + theme);
+        if (!reduced) check(name(person) !== 'none' && name(discovery) === 'none', 'person motion or static discovery regressed: ' + theme);
         canvas.classList.add('mma-hide-people', 'mma-hide-discoveries');
         check(getComputedStyle(person).display === 'none' && getComputedStyle(discovery.parentElement).display === 'none', 'marker visibility regression');
         canvas.classList.remove('mma-hide-people', 'mma-hide-discoveries');
