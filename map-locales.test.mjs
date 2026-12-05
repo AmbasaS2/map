@@ -114,3 +114,44 @@ test('provider and storage failures display localized guidance rather than raw e
     assert.ok(loader.includes('mapUserErrorMessage(error, options.renderFailurePanel !== false)'));
     assert.ok(loader.includes("pushDebugLog('loader.error', String(error?.message || error || ''), error)"));
 });
+
+test('marker tooltip and application buttons localize before DOM insertion (issue #15)', () => {
+    const expected = {
+        'ko-KR': ['현재 위치', '퀘스트 1개', '퀘스트 2개', '유저가 먼저 눈치챔'],
+        en: ['Current location', '1 quest', '2 quests', 'User notices first'],
+        'ja-JP': ["現在地", 'クエスト 1件', 'クエスト 2件', 'ユーザーが先に気づく'],
+        'zh-CN': ["当前位置", '1 项任务', '2 项任务', '用户先察觉'],
+        'zh-TW': ["目前位置", '1 項任務', '2 項任務', '使用者先察覺'],
+        'es-ES': ["Ubicación actual", '1 misión', '2 misiones', 'El usuario lo nota primero'],
+        'fr-FR': ['Current location', '1 quest', '2 quests', 'User notices first'],
+    };
+    const keys = ["일반 반영으로 변경","캐릭터가 먼저 눈치챔으로 변경","유저가 먼저 눈치챔으로 변경","수집으로 변경","반영 설정만 해제","다음 응답부터 일반 반영","캐릭터가 먼저 눈치챔","유저가 먼저 눈치챔","수첩에 수집"];
+    for (const [locale, [current, singular, plural, userNotice]] of Object.entries(expected)) {
+        const h = uiHarness(locale);
+        const render = new Function('localizeMapUiText', 'mapUiFormat', 'escapeHtml', 'mapControlIcon', 'actionToStatus',
+            between('function getMapLocationMarkerLabel(', 'function refreshMapCanvasMarkers(') +
+            between('function renderActionButtons(', 'function getManageTargetInfo(') +
+            '\nreturn {getMapLocationMarkerLabel,renderActionButtons};'
+        )(h.localizeMapUiText, h.mapUiFormat, String, () => '', action => action);
+        const location = {name: '검색 — 서울 {0}'};
+        const currentLabel = current || h.localizeMapUiText('현재 위치');
+        assert.equal(render.getMapLocationMarkerLabel(location, false, 0), location.name);
+        assert.equal(render.getMapLocationMarkerLabel(location, false, 1), location.name + ' — ' + singular);
+        assert.equal(render.getMapLocationMarkerLabel(location, true, 2), location.name + ' — ' + currentLabel + ' — ' + plural);
+        assert.equal(location.name, '검색 — 서울 {0}');
+        const normal = render.renderActionButtons('event', 'id', 'held');
+        const managed = render.renderActionButtons('managed', 'id', 'held');
+        const all = normal + managed;
+        assert.ok(normal.includes('title="' + userNotice + '"'), locale);
+        for (const key of keys) {
+            const translated = h.localizeMapUiText(key);
+            assert.ok(all.includes('title="' + translated + '"'), locale + ' ' + key);
+            assert.ok(all.includes('aria-label="' + translated + '"'), locale + ' ' + key);
+            if (locale !== 'ko-KR') assert.notEqual(translated, key);
+        }
+        if (locale !== 'ko-KR') assert.doesNotMatch(all, /[가-힣]/u);
+    }
+    // Both initial and incremental marker rendering use the same formatter.
+    assert.match(between('function refreshMapCanvasMarkers(', 'function renderCanvas('), /getMapLocationMarkerLabel\(location, current, count\)/);
+    assert.match(between('function renderCanvas(', 'function renderDiscoveryListPanel('), /getMapLocationMarkerLabel\(loc, Boolean\(currentClass\), locationQuestCount\)/);
+});

@@ -6,6 +6,8 @@ import { UI as ES } from './es.mjs';
 const dictionaries = Object.freeze({ ja: JA, 'zh-cn': ZH_CN, 'zh-tw': ZH_TW, es: ES });
 const templates = Object.freeze({
   "ko": {
+    "questCountOne": "퀘스트 {0}개",
+    "questCount": "퀘스트 {0}개",
     "confidence": "신뢰도 {0}",
     "lastChecked": "마지막 확인 {0}",
     "discoveries": "{0}개의 발견이 현재 지도에 표시됩니다.",
@@ -56,6 +58,8 @@ const templates = Object.freeze({
     "locationPeople": "{0}의 인물"
   },
   "en": {
+    "questCountOne": "{0} quest",
+    "questCount": "{0} quests",
     "confidence": "Confidence: {0}",
     "lastChecked": "Last checked {0}",
     "discoveries": "{0} discoveries are shown on the map.",
@@ -106,6 +110,8 @@ const templates = Object.freeze({
     "locationPeople": "People at {0}"
   },
   "ja": {
+    "questCountOne": "クエスト {0}件",
+    "questCount": "クエスト {0}件",
     "confidence": "信頼度：{0}",
     "lastChecked": "最終確認 {0}",
     "discoveries": "現在の地図に {0} 件の発見が表示されています。",
@@ -156,6 +162,8 @@ const templates = Object.freeze({
     "locationPeople": "{0}にいる人物"
   },
   "zh-cn": {
+    "questCountOne": "{0} 项任务",
+    "questCount": "{0} 项任务",
     "confidence": "可信度：{0}",
     "lastChecked": "最后确认 {0}",
     "discoveries": "当前地图显示 {0} 个发现。",
@@ -206,6 +214,8 @@ const templates = Object.freeze({
     "locationPeople": "{0}的人物"
   },
   "zh-tw": {
+    "questCountOne": "{0} 項任務",
+    "questCount": "{0} 項任務",
     "confidence": "可信度：{0}",
     "lastChecked": "最後確認 {0}",
     "discoveries": "目前地圖顯示 {0} 個發現。",
@@ -256,6 +266,8 @@ const templates = Object.freeze({
     "locationPeople": "{0}的人物"
   },
   "es": {
+    "questCountOne": "{0} misión",
+    "questCount": "{0} misiones",
     "confidence": "Confianza: {0}",
     "lastChecked": "Última comprobación: {0}",
     "discoveries": "Se muestran {0} descubrimientos en el mapa.",

@@ -7679,7 +7679,7 @@ function getMapQuestCounts(map) {
 }
 
 function getMapLocationMarkerLabel(location, current, count) {
-    return [location.name, current ? '현재 위치' : '', count ? `퀘스트 ${count}개` : ''].filter(Boolean).join(' — ');
+    return [location.name, current ? localizeMapUiText('현재 위치') : '', count ? mapUiFormat(count === 1 ? 'questCountOne' : 'questCount', count) : ''].filter(Boolean).join(' — ');
 }
 
 function refreshMapCanvasMarkers(memory) {
@@ -8434,7 +8434,8 @@ function renderActionButtons(type, id, status = null) {
     const activeStatus = status === 'observed' ? 'held' : status;
     const button = (action, icon, title) => {
         const active = action !== 'remove' && activeStatus === actionToStatus(action) ? ' active' : '';
-        return `<button type="button" class="mma-action-choice${active}" aria-pressed="${Boolean(active)}" aria-label="${escapeHtml(title)}" title="${escapeHtml(title)}" data-type="${safeType}" data-id="${safeId}" data-event-action="${action}">${icon}</button>`;
+        const label = escapeHtml(localizeMapUiText(title));
+        return `<button type="button" class="mma-action-choice${active}" aria-pressed="${Boolean(active)}" aria-label="${label}" title="${label}" data-type="${safeType}" data-id="${safeId}" data-event-action="${action}">${icon}</button>`;
     };
 
     if (type === 'managed') {

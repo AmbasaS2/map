@@ -361,4 +361,13 @@ export const ENGLISH_UI = Object.freeze({
     "사용할 수 있는 구체적인 발견을 읽지 못했습니다.": "Could not read any usable, concrete discoveries.",
     "변경 내용을 저장하지 못했습니다. 다시 저장하거나 다른 기기의 변경을 확인해 주세요.": "Could not save changes. Retry the save or check changes on your other device.",
     "인물 검색을 완료하지 못했습니다.": "Could not complete the person search.",
+    "일반 반영으로 변경": "Change to normal application",
+    "캐릭터가 먼저 눈치챔으로 변경": "Change to character notices first",
+    "유저가 먼저 눈치챔으로 변경": "Change to user notices first",
+    "수집으로 변경": "Change to notebook collection",
+    "반영 설정만 해제": "Remove application settings only",
+    "다음 응답부터 일반 반영": "Apply normally from the next response",
+    "캐릭터가 먼저 눈치챔": "Character notices first",
+    "유저가 먼저 눈치챔": "User notices first",
+    "수첩에 수집": "Save to notebook",
 });

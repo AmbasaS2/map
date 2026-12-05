@@ -360,4 +360,13 @@ export const UI = Object.freeze({
   "사용할 수 있는 구체적인 발견을 읽지 못했습니다.": "No se pudo leer ningún descubrimiento concreto utilizable.",
     "변경 내용을 저장하지 못했습니다. 다시 저장하거나 다른 기기의 변경을 확인해 주세요.": "No se pudieron guardar los cambios. Vuelve a guardar o comprueba los cambios en otro dispositivo.",
     "인물 검색을 완료하지 못했습니다.": "No se pudo completar la búsqueda de la persona.",
+    "일반 반영으로 변경": "Cambiar a aplicación normal",
+    "캐릭터가 먼저 눈치챔으로 변경": "Cambiar a que el personaje lo note primero",
+    "유저가 먼저 눈치챔으로 변경": "Cambiar a que el usuario lo note primero",
+    "수집으로 변경": "Cambiar a guardar en el cuaderno",
+    "반영 설정만 해제": "Quitar solo la configuración de aplicación",
+    "다음 응답부터 일반 반영": "Aplicar normalmente desde la próxima respuesta",
+    "캐릭터가 먼저 눈치챔": "El personaje lo nota primero",
+    "유저가 먼저 눈치챔": "El usuario lo nota primero",
+    "수첩에 수집": "Guardar en el cuaderno",
 });
