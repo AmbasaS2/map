@@ -115,8 +115,17 @@ async function fontTest() {
     assert(sameProtectedFontFamily(el('brand').style.fontFamily, MARAUDER_SERIF_FONT), 'Marauder title not protected');
     assert(sameProtectedFontFamily(el('spell-text').style.fontFamily, MARAUDER_SERIF_FONT), 'Marauder spell not protected');
     assert(!el('plain').style.fontFamily, 'Marauder overbroad');
+    const originalSync = syncProtectedMapFontElement;
+    let fontChecks = 0;
+    syncProtectedMapFontElement = function (element, ...args) {
+        if (element === el('spell-text')) fontChecks++;
+        return originalSync(element, ...args);
+    };
+    for (let i = 0; i < 20; i++) el('spell-text').style.setProperty('letter-spacing', i + 'px');
     el('spell-text').style.setProperty('font-family','sans-serif','important');
     await tick();
+    syncProtectedMapFontElement = originalSync;
+    assert(fontChecks <= 2, 'repeated style records should check each target once per delivery');
     assert(sameProtectedFontFamily(el('spell-text').style.fontFamily, MARAUDER_SERIF_FONT), 'external font override not repaired');
     el('spell-text').parentElement.classList.remove('mma-spell-button');
     await tick();
@@ -136,9 +145,22 @@ async function localeTest() {
     assert(el('locale-button').textContent === 'Search' && el('locale-button').title === 'Close', 'initial translation');
     assert(root.querySelector('[data-mma-no-translate]').textContent === '검색' && root.querySelector('.mma-node-label').textContent === '수첩', 'narrative/name translated');
     const initial = walks;
+    const originalLocalize = localizeMapUiNode;
+    let textChecks = 0, titleChecks = 0;
+    localizeMapUiNode = function (node, attr, applied) {
+        if (node === el('locale-button').firstChild && !attr) textChecks++;
+        if (node === el('locale-button') && attr === 'title') titleChecks++;
+        return originalLocalize(node, attr, applied);
+    };
+    for (let i = 0; i < 20; i++) {
+        el('locale-button').firstChild.data = i % 2 ? '닫기' : '검색';
+        el('locale-button').title = i % 2 ? '수첩' : '닫기';
+    }
     el('locale-button').firstChild.data = '수첩';
     el('locale-button').title = '검색';
     await tick();
+    localizeMapUiNode = originalLocalize;
+    assert(textChecks <= 2 && titleChecks <= 2, 'duplicate locale records were not coalesced');
     assert(el('locale-button').textContent === 'Notebook' && el('locale-button').title === 'Search', 'local text/attribute changes not translated');
     assert(walks === initial, 'text or attribute traversed subtree');
     const child = document.createElement('div');
