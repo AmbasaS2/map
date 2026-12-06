@@ -1,0 +1,25 @@
+name: Temporary focused browser regression
+on:
+  push:
+    branches: ['perf/second-pass-20261207']
+    paths: ['.github/workflows/temporary-perf-browser.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5.0.0
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version: '22'
+      - name: Verify real DOM in installed Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$chrome"
+          "$chrome" --version
+          node --check index.js
+          export MAP_TEST_CHROME="$chrome"
+          node --test map-ui-regression.test.mjs
