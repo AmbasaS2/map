@@ -27,7 +27,7 @@ const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
 const DEBUG_LOG_LIMIT = 40;
 const memoryDebugLogs = [];
-const EXTENSION_VERSION = '3.2.26';
+const EXTENSION_VERSION = '3.2.28';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -658,13 +658,15 @@ function observeMapUiLocale(root) {
             }
             if (!covered) localizeMapUiTree(node, applied);
         }
+        const checked = new Map();
         for (const record of records) {
-            if (!root.contains(record.target)) continue;
-            if (record.type === 'characterData') {
-                localizeMapUiNode(record.target, null, applied);
-            } else if (record.type === 'attributes') {
-                localizeMapUiNode(record.target, record.attributeName, applied);
-            }
+            if (!root.contains(record.target) || (record.type !== 'characterData' && record.type !== 'attributes')) continue;
+            const attr = record.type === 'attributes' ? record.attributeName : null;
+            const keys = checked.get(record.target) ?? new Set();
+            if (keys.has(attr)) continue;
+            keys.add(attr);
+            checked.set(record.target, keys);
+            localizeMapUiNode(record.target, attr, applied);
         }
     });
     observer.observe(root, {
@@ -1191,6 +1193,7 @@ function startMarauderSerifProtection() {
             startMarauderSerifProtection();
             return;
         }
+        const checkedStyles = new Set();
         for (const record of records) {
             if (!root.contains(record.target)) continue;
             if (record.type === 'childList') {
@@ -1202,6 +1205,10 @@ function startMarauderSerifProtection() {
                 }
                 for (const node of record.addedNodes) syncProtectedMapFontTree(node, root, theme);
             } else if (record.attributeName === 'style') {
+                // All records read the final inline style. One check per target
+                // per delivery is enough, including our own repair records.
+                if (checkedStyles.has(record.target)) continue;
+                checkedStyles.add(record.target);
                 syncProtectedMapFontElement(record.target, root, theme);
             } else if (record.attributeName === 'class') {
                 const element = record.target;
