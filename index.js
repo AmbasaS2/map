@@ -26,7 +26,7 @@ const FOOTSTEP_LIMIT = 10;
 const FOOTSTEP_TARGET_MIN = 6;
 const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
-const EXTENSION_VERSION = '3.2.31';
+const EXTENSION_VERSION = '3.2.32';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -9016,7 +9016,7 @@ async function openStoredCharacterNotebookResetPopup() {
 }
 
 function setupExtensionButtonInSettings() {
-    const settingsContainer = document.querySelector('#extensions_settings2') || document.querySelector('#extensions_settings');
+    const settingsContainer = document.querySelector('#extensions_settings') || document.querySelector('#extensions_settings2');
     if (!settingsContainer || document.getElementById('mma-settings-block')) return;
     const settings = getSettings();
     const block = document.createElement('div');
