@@ -106,7 +106,7 @@ The displayed token counts are <b>maximum output limits per request</b>, not act
 
 Adjust the text on the map from 10\~24 px.<br />The default is 13 px, and the same scale is used for all three themes.<br />Ordinary text inherits the current SillyTavern font.<br />The Marauder's Map title, spell, and close button retain their own serif font.
 
-> If you encounter an error, please copy the debug log and send it to me.
+> 🐞 If you encounter an error, open **Debug logs** at the bottom of extension settings, copy the log and send it to me.
 
 
 ---
@@ -488,7 +488,7 @@ https://github.com/AmbasaS2/map
 
 지도 안의 글씨를 10\~24px 범위에서 조절합니다.<br />기본값은 13px이며 세 테마에 같은 배율이 적용됩니다.<br />일반 글씨는 현재 실리태번의 글꼴을 상속합니다.<br />마루더즈 맵의 제목, 주문, 닫기 버튼은 고유 세리프체를 유지합니다.
 
-> 오류가 생기면 디버그 로그를 복사해서 제보해 주세요.
+> 🐞 오류가 생기면 확장 설정 맨 아래의 **디버그 로그** 버튼에서 로그를 복사해 제보해 주세요.
 
 
 ---
