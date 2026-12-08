@@ -130,6 +130,11 @@ function buildDebugContent(doc, log, lang) {
         b.dataset.slothDebugFilter=value;
         return b;
     });
+    const empty=el('div',w[8],body);
+    empty.className='text_pole';
+    empty.dataset.slothDebugEmpty='true';
+    empty.setAttribute('role','status');
+    empty.style.cssText='display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;min-width:0;height:min(120px,25vh);min-height:56px;max-height:30dvh;margin:0;text-align:center;font-size:.9em;';
     const output=el('textarea','',body);
     output.readOnly=true; output.rows=10; output.className='text_pole';
     output.setAttribute('aria-label',w[0]);
@@ -137,6 +142,10 @@ function buildDebugContent(doc, log, lang) {
     const actions=el('div','',body);
     actions.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;';
     const status=el('small','',body); status.setAttribute('aria-live','polite');
+    function setEmptyState(isEmpty){
+        empty.style.display=isEmpty?'flex':'none';
+        output.style.display=isEmpty?'none':'block';
+    }
     function render(){
         const entries=log.get();const sum=(kind)=>entries.reduce((n,e)=>n+(!kind||e.level===kind?e.count:0),0);
         counts.textContent=w[1]+' '+sum()+' / '+w[3]+' '+sum('warning')+' / '+w[4]+' '+sum('error');
@@ -146,11 +155,13 @@ function buildDebugContent(doc, log, lang) {
             b.classList.toggle('menu_button_default',selected);
         }
         const rows=entries.filter(e=>level==='all'||e.level===level);
-        output.value=rows.length?rows.map(e=>new Date(e.at).toLocaleTimeString(lang,{hour12:false})+' '+e.level+' '+e.type+(e.count>1?' x'+e.count:'')+(Object.keys(e.data).length?' '+JSON.stringify(e.data):'')).join('\n'):w[8];
+        setEmptyState(rows.length===0);
+        output.value=rows.length?rows.map(e=>new Date(e.at).toLocaleTimeString(lang,{hour12:false})+' '+e.level+' '+e.type+(e.count>1?' x'+e.count:'')+(Object.keys(e.data).length?' '+JSON.stringify(e.data):'')).join('\n'):'';
         output.scrollTop=0;
         status.textContent='';
     }
     function showManualCopy(text) {
+        setEmptyState(false);
         status.textContent=w[10];
         output.value=text;
         output.focus();output.select();output.setSelectionRange(0,text.length);
@@ -226,4 +237,4 @@ export function mountSlothDebugPanel(host,log,{getPopup,getLocale,beforeOpen}={}
     return button;
 }
 
-export const slothDebug = createSlothDebugLog("Map", "3.2.30");
+export const slothDebug = createSlothDebugLog("Map", "3.2.31");
