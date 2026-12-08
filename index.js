@@ -1,3 +1,4 @@
+import { slothDebug, mountSlothDebugPanel, copySlothDebugText } from './slothDebug.mjs';
 import { POPUP_RESULT, POPUP_TYPE, Popup } from '../../../popup.js';
 import { getCurrentLocale } from '../../../i18n.js';
 import { saveSettings as saveSillyTavernSettings } from '../../../../script.js';
@@ -25,9 +26,7 @@ const FOOTSTEP_LIMIT = 10;
 const FOOTSTEP_TARGET_MIN = 6;
 const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
-const DEBUG_LOG_LIMIT = 40;
-const memoryDebugLogs = [];
-const EXTENSION_VERSION = '3.2.28';
+const EXTENSION_VERSION = '3.2.29';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -321,199 +320,21 @@ function serializeForDebug(value) {
     }
 }
 
-function sanitizeDebugData(value) {
-    const data = serializeForDebug(value);
-    const clean = (input, depth = 0) => {
-        if (input == null) return input;
-        if (depth > 3) return '[omitted]';
-        if (typeof input === 'string') return input.length > 220 ? `${input.slice(0, 220)}…` : input;
-        if (typeof input !== 'object') return input;
-        if (Array.isArray(input)) return input.slice(0, 8).map(item => clean(item, depth + 1));
-        const out = {};
-        for (const [key, raw] of Object.entries(input)) {
-            if (/preview|raw|prompt|stack|available/i.test(key)) continue;
-            if (/profileId|connectionProfile|selectedProfile|target/i.test(key)) {
-                out[key] = raw ? '[selected]' : '';
-                continue;
-            }
-            if (/profileName/i.test(key)) {
-                out[key] = raw ? '[selected profile]' : '';
-                continue;
-            }
-            if (/filename|url|href/i.test(key)) continue;
-            out[key] = clean(raw, depth + 1);
-        }
-        return out;
-    };
-    return clean(data);
-}
-
-function getDebugLogs() {
-    return memoryDebugLogs.slice();
-}
-
-function pushDebugLog(type, message, data = null) {
-    const entry = {
-        at: nowStamp(),
-        version: EXTENSION_VERSION,
-        type: String(type || 'info'),
-        message: String(message || ''),
-        theme: (() => { try { return getThemeKey(); } catch { return 'unknown'; } })(),
-        chat: (() => { try { return safeContext()?.chatId ? 'active' : (safeContext()?.chat?.length ? 'active' : ''); } catch { return ''; } })(),
-        data: sanitizeDebugData(data),
-    };
-    memoryDebugLogs.unshift(entry);
-    if (memoryDebugLogs.length > DEBUG_LOG_LIMIT) memoryDebugLogs.length = DEBUG_LOG_LIMIT;
-}
-
-function clearDebugLogs() {
-    memoryDebugLogs.length = 0;
-}
-
-function shouldPrintDebugToConsole() {
-    return false;
-}
-
-function copyDebugLogsToClipboard() {
-    const payload = {
-        extension: '지도',
-        version: EXTENSION_VERSION,
-        time: nowStamp(),
-        theme: (() => { try { return getThemeKey(); } catch { return 'unknown'; } })(),
-        logs: getDebugLogs().slice(0, 40),
-    };
-    const text = JSON.stringify(payload, null, 2);
-    if (navigator.clipboard?.writeText) {
-        return navigator.clipboard.writeText(text).then(() => toast('디버그 로그를 복사했습니다.', 'success'));
+function getDebugLogs() { return slothDebug.get().reverse(); }
+function pushDebugLog(type, _message, data = null) { typeof slothDebug !== "undefined" && slothDebug.record(type, data); }
+function clearDebugLogs() { slothDebug.clear(); }
+function shouldPrintDebugToConsole() { return false; }
+async function copyDebugLogsToClipboard() {
+    const text = slothDebug.dump();
+    const copied = await copySlothDebugText(text);
+    if (copied) toast('디버그 로그를 복사했습니다.', 'success');
+    else {
+        renderDebugPanel();
+        const area = document.querySelector('.mma-debug-panel textarea');
+        if (area) { area.value = text; area.focus(); area.select(); }
+        toast('자동 복사가 막혔습니다. 로그를 직접 복사해주세요.', 'warning');
     }
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.left = '-9999px';
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    textarea.remove();
-    toast('디버그 로그를 복사했습니다.', 'success');
 }
-
-function buildMapDebugDump() {
-    const settings = (() => { try { return getSettings(); } catch { return {}; } })();
-    const profiles = (() => {
-        try {
-            return Array.from(window.__mmaConnectionProfileCache || []).map(profile => ({
-                id: profile.id || '',
-                name: profile.name || '',
-                model: profile.model || profile.modelName || profile.api || '',
-            }));
-        } catch {
-            return [];
-        }
-    })();
-
-    const selectedProfile = profiles.find(p => p.id === settings.connectionProfile) || null;
-
-    return JSON.stringify({
-        extension: '지도',
-        version: EXTENSION_VERSION,
-        time: nowStamp(),
-        theme: (() => { try { return getThemeKey(); } catch { return 'unknown'; } })(),
-        settings: {
-            theme: settings.theme,
-            outputMode: normalizeOutputMode(settings.outputMode),
-            fontScale: settings.fontScale,
-            connectionProfile: settings.connectionProfile === 'main' ? 'main' : 'selected',
-            selectedProfile: Boolean(selectedProfile),
-            cachedProfileCount: profiles.length,
-        },
-        currentMap: (() => {
-            try {
-                const memory = ensureMemory();
-                const map = memory.map || null;
-                return map ? {
-                    mapTitle: map.mapTitle || '',
-                    regionName: map.regionName || '',
-                    timeHint: map.timeHint || '',
-                    currentLocationId: map.currentLocationId || '',
-                    locations: Array.isArray(map.locations) ? map.locations.length : 0,
-                    footsteps: Array.isArray(map.footsteps) ? map.footsteps.length : 0,
-                    events: Array.isArray(map.events) ? map.events.length : 0,
-                    discoveries: Array.isArray(memory.discoveries) ? memory.discoveries.length : 0,
-                    discoveryHistory: Array.isArray(memory.discoveryHistory) ? memory.discoveryHistory.length : 0,
-                    managedItems: Array.isArray(memory.managedItems) ? memory.managedItems.length : 0,
-                    recommendations: Array.isArray(memory.recommendations) ? memory.recommendations.length : 0,
-                    trackedPeople: memory.trackedPeople ? Object.keys(memory.trackedPeople).length : 0,
-                } : null;
-            } catch {
-                return null;
-            }
-        })(),
-        searchState: (() => {
-            try {
-                const memory = ensureMemory();
-                return {
-                    placeResults: Array.isArray(memory.recommendations) ? memory.recommendations.length : 0,
-                    collectedPlaces: Array.isArray(memory.recommendations) ? memory.recommendations.filter(item => item?.collected).length : 0,
-                    personSearchHistory: Array.isArray(memory.searchResults) ? memory.searchResults.length : 0,
-                    trackedPeople: memory.trackedPeople ? Object.keys(memory.trackedPeople).length : 0,
-                    activeInjectedContexts: (memory.managedItems || []).filter(item => ['injected', 'char_notice', 'user_notice'].includes(item?.status)).length,
-                };
-            } catch {
-                return null;
-            }
-        })(),
-        logs: getDebugLogs().slice(0, 40),
-    }, null, 2);
-}
-
-function showMapSettingsDebugDump() {
-    const dump = buildMapDebugDump();
-    const panel = document.getElementById('mma-settings-debug-panel');
-    const output = document.getElementById('mma-settings-debug-output');
-    if (panel) panel.style.display = '';
-    if (output) {
-        output.value = dump;
-        output.style.display = '';
-    }
-    toast('디버그 로그를 표시했습니다.', 'success');
-    return dump;
-}
-
-function toggleMapSettingsDebugDump() {
-    const panel = document.getElementById('mma-settings-debug-panel');
-    if (panel && panel.style.display !== 'none' && panel.offsetParent !== null) {
-        panel.style.display = 'none';
-        toast('디버그 로그를 접었습니다.', 'success');
-        return '';
-    }
-    return showMapSettingsDebugDump();
-}
-
-async function copyMapSettingsDebugDump() {
-    const dump = showMapSettingsDebugDump();
-    if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(dump);
-    } else {
-        const textarea = document.createElement('textarea');
-        textarea.value = dump;
-        textarea.style.position = 'fixed';
-        textarea.style.left = '-9999px';
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand('copy');
-        textarea.remove();
-    }
-    toast('디버그 로그를 복사했습니다.', 'success');
-}
-
-function clearMapSettingsDebugDump() {
-    clearDebugLogs();
-    const output = document.getElementById('mma-settings-debug-output');
-    if (output) output.value = buildMapDebugDump();
-    toast('디버그 로그를 비웠습니다.', 'success');
-}
-
-
 function setupDebugHooks() {
     if (debugHookController) return;
     debugHookController = new AbortController();
@@ -4774,42 +4595,12 @@ function renderFailurePanel(title = '지도 생성 실패', detail = '처리 중
 function renderDebugPanel() {
     if (!isMapOverlayVisible()) return;
     const panel = document.getElementById('mma-side-panel');
-    const logs = getDebugLogs();
-    const rows = logs.slice(0, 30).map(log => `
-        <article class="mma-event-card mma-debug-entry">
-            <div class="mma-event-title"><b>${escapeHtml(log.type || 'log')}</b><span>${escapeHtml(log.at || '')}</span></div>
-            <p>${escapeHtml(log.message || '')}</p>
-            ${log.data ? `<pre>${escapeHtml(typeof log.data === 'string' ? log.data : JSON.stringify(log.data, null, 2))}</pre>` : ''}
-        </article>
-    `).join('');
-    const html = `
-        <div class="mma-action-panel mma-debug-panel">
-            <header class="mma-place-header">
-                <div><span class="mma-place-icon">🐞</span><strong>디버그 로그</strong></div>
-                <button aria-label="돌아가기" title="돌아가기" data-action="back">${mapControlIcon('reply', '↩')}</button>
-            </header>
-            <p class="mma-panel-note">모바일에서 콘솔 확인이 어려울 때 이 내용을 복사해 보내주세요. 최근 오류와 API 호출 흐름만 기록합니다.</p>
-            <div class="mma-place-actions">
-                <button data-action="copy-debug">로그 복사</button>
-                <button data-action="clear-debug">로그 비우기</button>
-            </div>
-            ${rows || '<p class="mma-empty">아직 기록된 오류가 없습니다.</p>'}
-        </div>
-    `;
-    if (panel) {
-        panel.innerHTML = html;
-        panel.querySelector('[data-action="back"]')?.addEventListener('click', () => renderLocationPanel(ensureMemory().selectedLocationId));
-        panel.querySelector('[data-action="copy-debug"]')?.addEventListener('click', () => copyDebugLogsToClipboard());
-        panel.querySelector('[data-action="clear-debug"]')?.addEventListener('click', () => { clearDebugLogs(); renderDebugPanel(); });
-        return;
-    }
-
     const content = document.getElementById('mma-content');
-    if (!content) return;
-    content.innerHTML = `<section class="mma-map-screen">${html}</section>`;
-    content.querySelector('[data-action="back"]')?.addEventListener('click', renderSpellScreen);
-    content.querySelector('[data-action="copy-debug"]')?.addEventListener('click', () => copyDebugLogsToClipboard());
-    content.querySelector('[data-action="clear-debug"]')?.addEventListener('click', () => { clearDebugLogs(); renderDebugPanel(); });
+    const host = panel || content;
+    if (!host) return;
+    host.innerHTML = '<div class="mma-action-panel mma-debug-panel"><header class="mma-place-header"><button data-action="back" type="button" aria-label="Back">↩</button></header></div>';
+    host.querySelector('[data-action="back"]')?.addEventListener('click', panel ? () => renderLocationPanel(ensureMemory().selectedLocationId) : renderSpellScreen);
+    typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(host.querySelector('.mma-debug-panel'), slothDebug, {open:true});
 }
 
 function renderRecommendationPanel(activeTab = 'place') {
@@ -9284,16 +9075,7 @@ function setupExtensionButtonInSettings() {
                     <button id="mma-reset-character-notebook" type="button" class="menu_button">${mapControlIcon('broom')} 공용 지도 데이터 정리</button>
                     <p class="mma-settings-note">선택한 캐릭터의 공용 수첩 데이터만 정리합니다. 채팅별 지도는 유지됩니다.</p>
                 </div>
-                <div class="mma-settings-field mma-settings-debug-field">
-                    <button id="mma-open-debug" type="button" class="menu_button mma-debug-settings-button">${mapControlIcon('bug')} <span>디버그 로그</span></button>
-                </div>
-                <div id="mma-settings-debug-panel" class="mma-settings-debug-panel" style="display:none;">
-                    <div class="mma-debug-actions">
-                        <button id="mma-copy-debug" type="button" class="menu_button">로그 복사</button>
-                        <button id="mma-clear-debug" type="button" class="menu_button">로그 비우기</button>
-                    </div>
-                    <textarea id="mma-settings-debug-output" readonly rows="8" placeholder="디버그 로그 버튼을 누르면 최근 지도 요청 로그와 설정 정보가 여기에 표시됩니다."></textarea>
-                </div>
+                <div id="mma-settings-debug-panel" class="mma-settings-field"></div>
             </div>
             </div>
         </div>
@@ -9321,9 +9103,7 @@ function setupExtensionButtonInSettings() {
         settings.connectionProfile = event.target.value || 'main';
         saveSettings();
     });
-    block.querySelector('#mma-open-debug')?.addEventListener('click', toggleMapSettingsDebugDump);
-    block.querySelector('#mma-copy-debug')?.addEventListener('click', copyMapSettingsDebugDump);
-    block.querySelector('#mma-clear-debug')?.addEventListener('click', clearMapSettingsDebugDump);
+    typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(block.querySelector('#mma-settings-debug-panel'), slothDebug);
     block.querySelector('#mma-reset-character-notebook')?.addEventListener('click', openStoredCharacterNotebookResetPopup);
     // Local UI access only: no profile watcher, timer or chat work.
     block.querySelector('.inline-drawer-header')?.addEventListener('click', populateConnectionProfileSelect);

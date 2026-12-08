@@ -108,6 +108,10 @@ Adjust the text on the map from 10\~24 px.<br />The default is 13 px, and the sa
 
 #### Debug log
 
+Open **Debug logs** at the bottom of extension settings if something goes wrong.
+Use the filter or refresh the list, then copy the full log.
+Only recent diagnostic events are held in memory. Chat text, prompts and API keys are not included.
+
 When map generation or saving does not work properly, you can view and copy recent request logs.<br />Up to 40 entries are kept on the current page and disappear when you reload it.<br />If you encounter an error, please share the log with me.<br />Before sharing, check that it contains no private conversation content or personal information.
 
 ---
@@ -491,6 +495,10 @@ https://github.com/AmbasaS2/map
 지도 안의 글씨를 10\~24px 범위에서 조절합니다.<br />기본값은 13px이며 세 테마에 같은 배율이 적용됩니다.<br />일반 글씨는 현재 실리태번의 글꼴을 상속합니다.<br />마루더즈 맵의 제목, 주문, 닫기 버튼은 고유 세리프체를 유지합니다.
 
 #### 디버그 로그
+
+확장 설정 맨 아래에 있는 **디버그 로그**를 열어주세요.
+일반, 경고, 오류를 구분해서 볼 수 있고 로그 복사로 전체 기록을 보낼 수 있어요.
+최근 기록만 메모리에 남기며 대화 원문, 프롬프트, API 키는 포함하지 않아요.
 
 지도 생성이나 저장이 제대로 되지 않을 때 최근 요청 기록을 확인하고 복사합니다.<br />로그는 현재 페이지에만 최대 40건 남고 새로고침하면 사라집니다.<br />오류가 생기면 이 로그를 제게 공유해 주세요.<br />공유하기 전에 대화 내용이나 개인정보가 들어 있지 않은지 확인해 주세요.
 
