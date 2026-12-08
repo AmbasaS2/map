@@ -42,7 +42,7 @@ Explore, search, and track when you need to! Information stored only in the note
 
 Before opening the map, go to <b>Extensions → Map</b> and choose your connection profile, theme, and output mode!
 
-Change the font size and use the debug log when needed.<br />The explanations below follow the order of the actual settings screen.
+Change the font size when needed.<br />The explanations below follow the order of the actual settings screen.
 
 The map UI automatically follows the <b>SillyTavern display language</b>, with no separate language selector.
 
@@ -106,15 +106,7 @@ The displayed token counts are <b>maximum output limits per request</b>, not act
 
 Adjust the text on the map from 10\~24 px.<br />The default is 13 px, and the same scale is used for all three themes.<br />Ordinary text inherits the current SillyTavern font.<br />The Marauder's Map title, spell, and close button retain their own serif font.
 
-#### Debug log
-
-Click the **Debug logs** button at the bottom of extension settings if something goes wrong.
-
-It opens in a separate SillyTavern popup without expanding the settings panel.
-
-Filter by level or refresh the list. Copy logs copies all records, even when a filter is active.
-
-Up to 200 records are kept in memory and cleared on page reload. Chat text, prompts and API keys are not logged.
+> If you encounter an error, please copy the debug log and send it to me.
 
 
 ---
@@ -387,7 +379,6 @@ Only one previous map is kept in the current chat.<br />Using Restore consumes t
 - Generated locations and quests are not established canon.<br />Choose and apply only what you like.
 - If no response is generated, first check whether your selected connection profile still exists and whether the connection is working.
 - If a new map is generated while person information is being read, a late result based on the previous map is not saved to the current map.
-- If you encounter a problem, you can copy the debug log from the extension settings.<br />Before sharing it with me, check that it does not contain conversation content or personal information.
 
 ---
 
@@ -433,7 +424,7 @@ https://github.com/AmbasaS2/map
 
 지도를 열기 전에 <b>확장 관리 → 지도</b>에서 연결 프로필, 테마, 출력 모드부터 선택!
 
-글씨 크기와 디버그 로그는 필요할 때 바꾸세요.<br />아래 설명은 실제 설정 화면 순서와 같습니다.
+글씨 크기는 필요할 때 바꾸세요.<br />아래 설명은 실제 설정 화면 순서와 같습니다.
 
 지도 UI는 별도의 언어 선택 없이 <b>SillyTavern의 화면 언어</b>를 따릅니다.
 
@@ -497,17 +488,7 @@ https://github.com/AmbasaS2/map
 
 지도 안의 글씨를 10\~24px 범위에서 조절합니다.<br />기본값은 13px이며 세 테마에 같은 배율이 적용됩니다.<br />일반 글씨는 현재 실리태번의 글꼴을 상속합니다.<br />마루더즈 맵의 제목, 주문, 닫기 버튼은 고유 세리프체를 유지합니다.
 
-#### 디버그 로그
-
-확장 설정 맨 아래에 있는 **디버그 로그** 버튼을 눌러주세요.
-
-설정창 안에서 펼쳐지지 않고 실리태번의 별도 팝업으로 열립니다.
-
-일반, 경고, 오류 중 필요한 기록을 골라 보세요.<br />
-새로고침으로 최신 기록을 확인하고, 로그 복사로 전체 기록을 공유할 수 있습니다.
-
-최대 200건만 페이지 메모리에 남으며 새로고침하면 사라집니다.<br />
-대화 원문, 프롬프트, API 키는 기록하지 않습니다.
+> 오류가 생기면 디버그 로그를 복사해서 제보해 주세요.
 
 
 ---
@@ -780,7 +761,6 @@ RP에는 넣지 않고 보관만 합니다.<br />연결 퀘스트가 있는 장�
 - 생성된 장소와 퀘스트는 확정 설정이 아닙니다.<br />마음에 드는 것만 골라 반영하면 됩니다.
 - 답변이 생성되지 않으면 선택한 연결 프로필이 아직 존재하는지와 현재 연결 상태를 먼저 확인합니다.
 - 인물 정보를 읽는 동안 지도가 새로 생성되면, 이전 지도 기준으로 늦게 도착한 결과는 현재 지도에 저장되지 않습니다.
-- 문제가 생기면 확장 설정의 디버그 로그를 복사할 수 있습니다.<br />공유하기 전 대화 내용이나 개인 정보가 포함되어 있지 않은지 확인해서 제게 주세요.
 
 ---
 
