@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-const source = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
 function part(from, to) {
     const i = source.indexOf(from), j = source.indexOf(to, i + from.length);
     assert.ok(i >= 0 && j > i, 'missing source snippet: ' + from);
@@ -278,7 +278,7 @@ async function renderTest(nextTheme) {
 });
 
 test('extension settings buttons leave font size to the SillyTavern host', () => {
-    const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => /\.mma-debug-settings-button\b|#mma-reset-character-notebook\b|#mma-copy-debug\b|#mma-clear-debug\b|#mma-settings-block\s+button\b|\.mma-debug-actions\s+button\b/.test(selector));
     assert.ok(rules.length > 10);
     for (const [, selector, declarations] of rules) assert.doesNotMatch(declarations, /\bfont-size\s*:/, selector.trim());

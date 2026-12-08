@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'index.js'), 'utf8');
+const source = readFileSync(join(dirname(dirname(fileURLToPath(import.meta.url))), 'index.js'), 'utf8');
 function section(start, end) {
     const at = source.indexOf(start);
     const next = source.indexOf(end, at + start.length);

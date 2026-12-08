@@ -11,7 +11,7 @@ const browser = [process.env.MAP_TEST_CHROME, '/usr/bin/google-chrome', '/usr/bi
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p));
 
 test('person marker motion uses legacy keyframes, stops for packing, respects reduced motion, and clues stay static', { skip: !browser && 'Set MAP_TEST_CHROME to a Chromium executable' }, () => {
-    const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
     const harness = `
 const check = (ok, message) => { if (!ok) throw Error(message); };
 const name = (el, pseudo) => getComputedStyle(el, pseudo).animationName;

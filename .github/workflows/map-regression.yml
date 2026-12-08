@@ -19,4 +19,4 @@ jobs:
           node --check index.js
           export MAP_TEST_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -x "$MAP_TEST_CHROME"
-          node --test *.test.mjs
+          node --test tests/*.test.mjs

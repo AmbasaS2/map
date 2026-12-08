@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSlothDebugLog} from './slothDebug.mjs';
+import {createSlothDebugLog} from '../slothDebug.mjs';
 test('diagnostics bound storage, preserve review codes and drop arbitrary text',()=>{
     const log=createSlothDebugLog('example','1.0');
     log.record('translation.review',{issues:['numbers','private text'],sourceLength:5,raw:'private',error:'api secret',profileId:'private',message:'private'});
@@ -49,7 +49,7 @@ test('debug popup is compact when empty, grows on refresh, and returns to empty 
         constructor(body){content=body;this.dlg=new Element('dialog');}
         async show(){}
     }
-    const {openSlothDebugPopup}=await import('./slothDebug.mjs');
+    const {openSlothDebugPopup}=await import('../slothDebug.mjs');
     await openSlothDebugPopup(log,{doc,getPopup:()=>({Popup,POPUP_TYPE:{TEXT:1}})});
     const childrenOf=(node)=>[node,...node.children.filter(x=>x instanceof Element).flatMap(childrenOf)];
     const all=childrenOf(content);

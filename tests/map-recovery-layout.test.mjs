@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { pathToFileURL } from 'node:url';
 
-const source = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
 function part(from, to) {
     const i = source.indexOf(from), j = source.indexOf(to, i + from.length);
     assert.ok(i >= 0 && j > i, 'missing source snippet: ' + from);
@@ -195,7 +195,7 @@ window.productionLayoutAudit = async (nextTheme, scale, dense) => {
         const html = join(dir, 'test.html');
         const base = new URL('.', import.meta.url).href;
         const host = process.env.MAP_TEST_HOST_THEME ? JSON.parse(readFileSync(process.env.MAP_TEST_HOST_THEME,'utf8')).custom_css : '';
-        const css = readFileSync(new URL('./style.css', import.meta.url),'utf8');
+        const css = readFileSync(new URL('../style.css', import.meta.url),'utf8');
         const fa = process.env.MAP_TEST_FA_CSS ? '<link rel="stylesheet" href="'+pathToFileURL(process.env.MAP_TEST_FA_CSS).href+'">' : '';
         writeFileSync(html,'<!doctype html><meta charset="utf-8"><base href="'+base+'">'+fa+'<style>body{margin:0;font:13px system-ui,sans-serif;color:#333;background:#f5f0ed}*{box-sizing:border-box}button{font:inherit;color:inherit}[hidden]{display:none!important}</style><style>'+host+'</style><style>'+css+'</style><body class="mma-control-font-ready"><div id="mma-root"></div><script>'+harness+'</script>');
         const {chromium}=require(process.env.MAP_TEST_PLAYWRIGHT);
@@ -207,7 +207,7 @@ window.productionLayoutAudit = async (nextTheme, scale, dense) => {
             // must retain a uniform coordinate scale at wide/tall aspect ratios.
             const artPage=await instance.newPage({viewport:{width:800,height:1000}});
             try {
-                const arts=Object.fromEntries(['marauder','shield','around'].map(theme=>[theme,readFileSync(new URL('./assets/map/'+theme+'.svg',import.meta.url),'utf8')]));
+                const arts=Object.fromEntries(['marauder','shield','around'].map(theme=>[theme,readFileSync(new URL('../assets/map/'+theme+'.svg',import.meta.url),'utf8')]));
                 await artPage.setContent('<!doctype html><div id="art"></div>');
                 const artFailures=await artPage.evaluate(arts=>{
                     const failures=[];

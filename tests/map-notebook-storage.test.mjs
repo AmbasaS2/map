@@ -8,9 +8,9 @@ import {
     notebookPath, INDEX_PATH, readNotebookIndex, writeNotebookIndex,
     readNotebookSnapshot, writeNotebookSnapshot, backupLegacyNotebooks,
     readNotebookBackup, findExistingNotebookKeys,
-} from './map-notebook-storage.mjs';
+} from '../map-notebook-storage.mjs';
 
-const root=dirname(fileURLToPath(import.meta.url));
+const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const source=readFileSync(join(root,'index.js'),'utf8');
 const section=source.slice(source.indexOf('function getNotebookStore('),source.indexOf('function saveSettings() {'));
 function sourceBetween(start,end) {

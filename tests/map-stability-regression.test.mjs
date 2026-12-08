@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { writeNotebookSnapshot, readNotebookSnapshot, writeNotebookIndex, readNotebookIndex, findExistingNotebookKeys, notebookPath } from './map-notebook-storage.mjs';
+import { writeNotebookSnapshot, readNotebookSnapshot, writeNotebookIndex, readNotebookIndex, findExistingNotebookKeys, notebookPath } from '../map-notebook-storage.mjs';
 
-const source = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
 const core = source.replace(/^import[\s\S]*?;\s*$/gm, '').replace(/^export (?=(?:async )?function|const|let|class)/gm, '');
 const clone = value => structuredClone(value);
 const basicMap = () => ({locations:[{id:'a',name:'Hall',present:[]}],events:[],footsteps:[],currentLocationId:'a'});

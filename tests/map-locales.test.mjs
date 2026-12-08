@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolveMapUiLocale, getMapUiDictionary, formatMapUiTemplate } from './i18n/ui.mjs';
-const source = readFileSync(new URL('./i18n/en.js', import.meta.url), 'utf8');
+import { resolveMapUiLocale, getMapUiDictionary, formatMapUiTemplate } from '../i18n/ui.mjs';
+const source = readFileSync(new URL('../i18n/en.js', import.meta.url), 'utf8');
 const en = JSON.parse(source.slice(source.indexOf('{'), source.lastIndexOf('}') + 1).replace(/,\s*}$/, '}'));
 test('all translated dictionaries cover every existing English UI key', () => {
     for (const locale of ['ja-JP', 'zh-CN', 'zh-TW', 'es-MX']) {
@@ -27,7 +27,7 @@ test('dynamic UI templates retain arbitrary names and numeric values', () => {
     }
 });
 
-const index = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+const index = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
 function between(start, end) {
     const a = index.indexOf(start), b = index.indexOf(end, a + start.length);
     assert.ok(a >= 0 && b > a, start);
