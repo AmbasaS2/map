@@ -1,4 +1,4 @@
-import { slothDebug, mountSlothDebugPanel, copySlothDebugText } from './slothDebug.mjs';
+import { slothDebug, mountSlothDebugPanel, copySlothDebugText, openSlothDebugPopup } from './slothDebug.mjs';
 import { POPUP_RESULT, POPUP_TYPE, Popup } from '../../../popup.js';
 import { getCurrentLocale } from '../../../i18n.js';
 import { saveSettings as saveSillyTavernSettings } from '../../../../script.js';
@@ -26,7 +26,7 @@ const FOOTSTEP_LIMIT = 10;
 const FOOTSTEP_TARGET_MIN = 6;
 const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
-const EXTENSION_VERSION = '3.2.29';
+const EXTENSION_VERSION = '3.2.30';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -329,9 +329,8 @@ async function copyDebugLogsToClipboard() {
     const copied = await copySlothDebugText(text);
     if (copied) toast('디버그 로그를 복사했습니다.', 'success');
     else {
-        renderDebugPanel();
-        const area = document.querySelector('.mma-debug-panel textarea');
-        if (area) { area.value = text; area.focus(); area.select(); }
+        void openSlothDebugPopup(slothDebug,{getPopup:()=>({Popup,POPUP_TYPE}),getLocale:()=>getCurrentLocale(),initialCopyText:text})
+            .catch(error=>slothDebug.error('debug.popup.failed',error));
         toast('자동 복사가 막혔습니다. 로그를 직접 복사해주세요.', 'warning');
     }
 }
@@ -4590,17 +4589,6 @@ function renderFailurePanel(title = '지도 생성 실패', detail = '처리 중
     content.querySelector('[data-action="close"]')?.addEventListener('click', () => closeMap('failure-close'));
     content.querySelector('[data-action="copy-debug"]')?.addEventListener('click', () => copyDebugLogsToClipboard());
     content.querySelector('[data-action="retry-map"]')?.addEventListener('click', () => generateMap(true));
-}
-
-function renderDebugPanel() {
-    if (!isMapOverlayVisible()) return;
-    const panel = document.getElementById('mma-side-panel');
-    const content = document.getElementById('mma-content');
-    const host = panel || content;
-    if (!host) return;
-    host.innerHTML = '<div class="mma-action-panel mma-debug-panel"><header class="mma-place-header"><button data-action="back" type="button" aria-label="Back">↩</button></header></div>';
-    host.querySelector('[data-action="back"]')?.addEventListener('click', panel ? () => renderLocationPanel(ensureMemory().selectedLocationId) : renderSpellScreen);
-    typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(host.querySelector('.mma-debug-panel'), slothDebug, {open:true});
 }
 
 function renderRecommendationPanel(activeTab = 'place') {
@@ -9103,7 +9091,7 @@ function setupExtensionButtonInSettings() {
         settings.connectionProfile = event.target.value || 'main';
         saveSettings();
     });
-    typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(block.querySelector('#mma-settings-debug-panel'), slothDebug);
+    typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(block.querySelector('#mma-settings-debug-panel'), slothDebug, {getPopup:()=>({Popup,POPUP_TYPE}),getLocale:()=>getCurrentLocale()});
     block.querySelector('#mma-reset-character-notebook')?.addEventListener('click', openStoredCharacterNotebookResetPopup);
     // Local UI access only: no profile watcher, timer or chat work.
     block.querySelector('.inline-drawer-header')?.addEventListener('click', populateConnectionProfileSelect);
