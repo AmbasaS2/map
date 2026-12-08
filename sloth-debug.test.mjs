@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSlothDebugLog} from './slothDebug.mjs';
+test('diagnostics bound storage, preserve review codes and drop arbitrary text',()=>{
+    const log=createSlothDebugLog('example','1.0');
+    log.record('translation.review',{issues:['numbers','private text'],sourceLength:5,raw:'private',error:'api secret',profileId:'private',message:'private'});
+    log.record('translation.review',{issues:['numbers','private text'],sourceLength:5});
+    const entry=log.get()[0];
+    assert.equal(entry.count,2);
+    assert.equal(entry.level,'warning');
+    assert.deepEqual(entry.data.issues,['numbers']);
+    assert.ok(!log.dump().includes('private'));
+    assert.ok(!log.dump().includes('api secret'));
+    entry.data.issues.push('secret');
+    assert.deepEqual(log.get()[0].data.issues,['numbers']);
+    for(let i=0;i<300;i++)log.record('work.done',{count:i});
+    assert.equal(log.get().length,200);
+    assert.ok(JSON.parse(log.dump()).discarded>0);
+    log.clear();
+    assert.equal(log.get().length,0);
+});
+test('diagnostics do not retain error messages or raw API response',()=>{
+    const log=createSlothDebugLog('example','1');
+    const error=new Error('secret response');
+    error.status=429;
+    log.error('request.failed',error,{prompt:'secret prompt'});
+    assert.equal(log.get()[0].level,'error');
+    assert.equal(log.get()[0].data.statusCode,429);
+    assert.ok(!log.dump().includes('secret'));
+});
