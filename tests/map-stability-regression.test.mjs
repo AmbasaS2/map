@@ -31,11 +31,11 @@ function harness(context = chat()) {
         'generateQuietWithSelectedProfile,generateRecommendations,refreshTrackedPerson,restorePreviousMap,resetStoredCharacterNotebook,initializeNotebookStorage,ensureNotebookStorage,saveMemory,'+
         'readSavedInjectionContext,syncExtensionPrompt,syncSelectionBeforeGeneration,setupDebugHooks,onDisable,handleMapChatChanged,'+
         'memory:()=>getExistingMemory(),keys:()=>({notebookFiles,notebookFileIndex,notebookFileRevisions}),'+
-        'setup:(books={},revisions={})=>{notebookFilesReady=true;notebookStorageInit=Promise.resolve(true);notebookFiles=books;notebookFileRevisions=revisions;notebookFileIndex={keys:Object.keys(books),backup:""};},'+
+        'setup:(books={},revisions={})=>{notebookFilesReady=true;notebookAllFilesReady=true;notebookStorageInit=null;notebookFiles=books;notebookFileRevisions=revisions;notebookFileIndex={keys:Object.keys(books),backup:""};},'+
         'setHooks:o=>{if(o.ensureMemory)ensureMemory=o.ensureMemory;if(o.saveMemory)saveMemory=o.saveMemory;if(o.generate)generateQuietWithSelectedProfile=o.generate;if(o.loader)withLoader=o.loader;if(o.render)renderRecommendationPanel=o.render;if(o.close)closeMap=o.close;if(o.sync)syncExtensionPrompt=o.sync;if(o.write)writeNotebookSnapshot=o.write;if(o.readIndex)readNotebookIndex=o.readIndex;if(o.readSnapshot)readNotebookSnapshot=o.readSnapshot;if(o.writeIndex)writeNotebookIndex=o.writeIndex;if(o.findKeys)findExistingNotebookKeys=o.findKeys;if(o.saveSettings)saveSillyTavernSettings=o.saveSettings;if(o.toast)toast=o.toast;if(o.renderMap)renderMapView=o.renderMap;if(o.route)refreshTrackedRoute=o.route;if(o.isVisible)isMapOverlayVisible=o.isVisible;if(o.renderNotebook)renderNotebookPanel=o.renderNotebook;if(o.buildTrack)buildTrackRefreshPrompt=o.buildTrack;},'+
         'arm:()=>{initialized=true;rememberCurrentChatSignature();},isEnabled:()=>lifecycleEnabled,debugController:()=>debugHookController,'+
         'setIdentity:()=>{const m=getExistingMemory();m.sharedNotebookKey=getCurrentCharacterKey();return m;},'+
-        'disablePreload:()=>{notebookFilesReady=false;notebookStorageInit=null;}};'
+        'disablePreload:()=>{notebookFilesReady=false;notebookAllFilesReady=false;loadedNotebookOwners.clear();notebookStorageInit=null;}};'
     )(global,doc,win,()=> 'ko',{},()=>({}),(_locale,_key,...values)=>values.join(' '),AbortController,structuredClone);
     api.setHooks({toast:(text,type)=>notices.push({text,type})});
     return {api,holder,prompt,removed,notices,nodes,win,doc,global};
