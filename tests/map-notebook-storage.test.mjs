@@ -115,7 +115,7 @@ function makeController(settings,server,options={}) {
     vm.createContext(sandbox);
     vm.runInContext(
         'const MODULE_NAME="marauders_map";'
-        +'let notebookFilesReady=false,notebookFiles=Object.create(null),notebookFileRevisions=Object.create(null),notebookFileIndex=null,notebookStorageInit=null,notebookStorageNoticeShown=false;'
+        +'let notebookFilesReady=false,notebookAllFilesReady=false,loadedNotebookOwners=new Set(),notebookFiles=Object.create(null),notebookFileRevisions=Object.create(null),notebookFileIndex=null,notebookStorageInit=null,notebookStorageNoticeShown=false;'
         +section
         +sourceBetween('async function resetStoredCharacterNotebook(key) {','async function openStoredCharacterNotebookResetPopup() {')
         +'\nglobalThis.api={ensureNotebookStorage,getNotebookStore,writeCurrentNotebookFile,resetStoredCharacterNotebook,getState:()=>({ready:notebookFilesReady,cache:notebookFiles,revisions:notebookFileRevisions,index:notebookFileIndex})};'
@@ -587,4 +587,23 @@ test('another writer changing legacy settings during deferred cleanup aborts wit
 test.after(()=>{
     globalThis.fetch=originalFetch;
     globalThis.FileReader=originalReader;
+});
+
+
+test('completed store loads only the requested notebook; repeated access does no I/O',async()=>{
+    const server=createServer();install(server);
+    const settings={characterNotebooks:{Remus:data('A'),Catherine:data('B'),Sirius:data('C')}};
+    await makeController(settings,server).ensureNotebookStorage();
+    const next=makeController(server.persisted().extension_settings.marauders_map,server);
+    server.actions.length=0;
+    await next.ensureNotebookStorage('Remus');
+    assert.deepEqual(Object.keys(next.getState().cache),['Remus']);
+    assert.ok(server.actions.some(a=>a.url===notebookPath('Remus')&&a.method==='GET'));
+    assert.ok(!server.actions.some(a=>a.url===notebookPath('Catherine')||a.url===notebookPath('Sirius')));
+    const before=server.actions.length;
+    await next.ensureNotebookStorage('Remus');assert.equal(server.actions.length,before);
+    await next.ensureNotebookStorage('Catherine');
+    assert.deepEqual(Object.keys(next.getState().cache),['Remus','Catherine']);
+    await next.ensureNotebookStorage();
+    assert.deepEqual(Object.keys(next.getState().cache).sort(),['Catherine','Remus','Sirius']);
 });
