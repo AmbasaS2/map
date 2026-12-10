@@ -6933,6 +6933,7 @@ async function openMap() {
         }
         getSettings();
         createRoot();
+        if (!document.body.classList.contains('mma-control-font-ready')) void loadMapControlFont();
         observeMapUiLocale(document.getElementById(EXTENSION_ROOT_ID));
         applyFontScale();
         applyThemeClass();
@@ -9141,6 +9142,8 @@ function setupExtensionButtonInSettings() {
     profileSelect?.addEventListener('pointerdown', populateConnectionProfileSelect);
     profileSelect?.addEventListener('focus', populateConnectionProfileSelect);
     populateConnectionProfileSelect();
+    // Settings are built once; profile options already localize at their source.
+    localizeMapUiTree(block);
 }
 
 function populateConnectionProfileSelect() {
@@ -9171,7 +9174,6 @@ function populateConnectionProfileSelect() {
 }
 
 function ensureExtensionsMenuButton() {
-    void loadMapControlFont();
     const menu = document.querySelector('#extensionsMenu');
     if (!menu) return false;
     if (document.getElementById('mma-extension-menu-button')) return true;
@@ -9278,9 +9280,6 @@ function init() {
     rememberCurrentChatSignature();
     safeInitStep('setupExtensionButtonInSettings', setupExtensionButtonInSettings);
     safeInitStep('ensureExtensionsMenuButton', ensureExtensionsMenuButton);
-    safeInitStep('map locale', () => {
-        observeMapUiLocale(document.getElementById('mma-settings-block'));
-    });
     // Restore an already-existing injected map prompt quietly, but do not create
     // map DOM, run migrations, or touch chat memory during SillyTavern boot.
     safeInitStep('syncExtensionPromptExistingOnly', () => syncExtensionPrompt({ createMemory: false }));
