@@ -171,8 +171,6 @@ let lastKnownChatSignature = '';
 let lastKnownChatMetadata = null;
 let lifecycleEpoch = 0;
 let debugHookController = null;
-let preloadHandle = null;
-let preloadUsesIdle = false;
 let promptSyncTimer = null;
 const pendingNotebookWrites = new Map();
 const resettingNotebookKeys = new Set();
@@ -243,6 +241,8 @@ const sharedNotebookMigrationSaveQueued = new WeakSet();
 // Shared notebook data moves to verified server files. A synchronous in-memory
 // copy remains for UI / RP prompt generation.
 let notebookFilesReady = false;
+let notebookAllFilesReady = false;
+const loadedNotebookOwners = new Set();
 let notebookFiles = Object.create(null);
 let notebookFileRevisions = Object.create(null);
 let notebookFileIndex = null;
@@ -640,7 +640,8 @@ function knownNotebookIdentities(ctx) {
 }
 
 async function initializeNotebookStorage() {
-    if (notebookFilesReady) return true;
+    if (notebookAllFilesReady) return true;
+    const wasReady = notebookFilesReady;
     const settings = getSettings();
     const legacy = settings.characterNotebooks || {};
     if (!savedNotebookStoreIsValid(legacy)) throw new Error('기존 지도 공용 수첩 데이터가 올바르지 않습니다.');
@@ -763,8 +764,9 @@ async function initializeNotebookStorage() {
     } else if (!completed) {
         saveSettings();
     }
+    notebookAllFilesReady=true;
     const memory=lifecycleEnabled ? getExistingMemory() : null;
-    if (memory) {
+    if (memory && (!wasReady || !attachedNotebookMemories.has(memory))) {
         attachedNotebookMemories.delete(memory);
         attachCharacterNotebook(memory);
     }
@@ -772,23 +774,59 @@ async function initializeNotebookStorage() {
     return true;
 }
 
-function ensureNotebookStorage() {
-    // A migration in progress must finish the verified settings cleanup
-    // before any UI action or other save may use the file cache.
-    if (notebookStorageInit) return notebookStorageInit;
-    if (notebookFilesReady) return Promise.resolve(true);
-    if (!notebookStorageInit) {
-        notebookStorageInit=initializeNotebookStorage().catch(error=>{
-            notebookStorageInit=null;
-            if (!notebookStorageNoticeShown) {
-                notebookStorageNoticeShown=true;
-                console.error('[MarauderMap] Notebook storage unavailable:',error);
-                toast('지도 공용 수첩 저장소를 확인하지 못했습니다. 기존 데이터를 보호하기 위해 저장을 중단했습니다.','error');
-            }
-            throw error;
-        });
+// Ordinary RP/UI access loads one owner. The original all-owner path remains
+// for actual legacy migration, recovery, and the explicit reset selector.
+async function initializeNotebookOwner(key) {
+    const settings = getSettings();
+    const legacy = settings.characterNotebooks || {};
+    if (!savedNotebookStoreIsValid(legacy)) throw Error('Invalid legacy notebook store');
+    if (settings.notebookStorage?.format !== 'server-files-v1' || Object.keys(legacy).length) {
+        return initializeNotebookStorage();
     }
-    return notebookStorageInit;
+    const ctx = stContext();
+    let index = notebookFileIndex || await readNotebookIndex(ctx);
+    if (!index) throw Error('지도 공용 수첩 인덱스 파일이 사라졌습니다. 자동 재생성을 중단했습니다.');
+    const stored = await readNotebookSnapshot(key, ctx);
+    if (!stored && index.keys.includes(key)) throw Error('지도 공용 수첩 파일 누락: ' + key);
+    if (!stored) {
+        // Only an actual legacy file for this owner needs full recovery.
+        const identities = knownNotebookIdentities(ctx);
+        const oldKey = identities.find(item => item.key === key)?.legacy;
+        if (oldKey && oldKey !== key && !index.ambiguousLegacyKeys?.includes(oldKey)
+            && (index.keys.includes(oldKey) || (await findExistingNotebookKeys([oldKey], ctx)).length)) {
+            return initializeNotebookStorage();
+        }
+    } else {
+        const resetToken = String(settings.characterNotebookResets?.[key] || '');
+        if (resetToken && String(stored.notebook.resetToken || '') !== resetToken)
+            throw Error('지도 수첩 초기화 기록과 저장 파일의 버전이 다릅니다: ' + key);
+        if (!index.keys.includes(key)) index = await writeNotebookIndex([...index.keys, key], index.backup, ctx);
+        notebookFiles[key] = stored.notebook;
+        notebookFileRevisions[key] = stored.revision;
+    }
+    notebookFileIndex = index;
+    notebookFilesReady = true;
+    loadedNotebookOwners.add(key);
+    const memory = lifecycleEnabled && getCurrentCharacterKey() === key ? getExistingMemory() : null;
+    if (memory && !attachedNotebookMemories.has(memory)) attachCharacterNotebook(memory);
+    return true;
+}
+
+function ensureNotebookStorage(key = null) {
+    if (notebookStorageInit) return notebookStorageInit.then(() => ensureNotebookStorage(key));
+    if (notebookFilesReady && (notebookAllFilesReady || (key && loadedNotebookOwners.has(key)))) return Promise.resolve(true);
+    const run = (key ? initializeNotebookOwner(key) : initializeNotebookStorage()).catch(error => {
+        if (!notebookStorageNoticeShown) {
+            notebookStorageNoticeShown=true;
+            console.error('[MarauderMap] Notebook storage unavailable:',error);
+            toast('지도 공용 수첩 저장소를 확인하지 못했습니다. 기존 데이터를 보호하기 위해 저장을 중단했습니다.','error');
+        }
+        throw error;
+    }).finally(() => {
+        if (notebookStorageInit === run) notebookStorageInit = null;
+    });
+    notebookStorageInit = run;
+    return run;
 }
 
 async function writeCurrentNotebookFile(key) {
@@ -1703,7 +1741,7 @@ function saveMemory(memoryArg = null) {
                 return false;
             }
 
-            await ensureNotebookStorage();
+            await ensureNotebookStorage(getCurrentCharacterKey());
             const resumed = safeContext();
             if (!lifecycleEnabled || epochAtQueue !== lifecycleEpoch || !resumed || resumed.chatMetadata !== metadataAtQueue ||
                 getStableChatSignature() !== chatSignatureAtQueue || (memoryArg && resumed.chatMetadata?.[METADATA_KEY] !== memoryArg)) {
@@ -6903,7 +6941,7 @@ async function openMap() {
         overlay?.setAttribute('aria-hidden', 'false');
         startMarauderSerifProtection();
         setBusy(true, '공용 수첩 저장소 확인 중...');
-        try { await ensureNotebookStorage(); }
+        try { await ensureNotebookStorage(getCurrentCharacterKey()); }
         finally { if (lifecycleEnabled && epoch === lifecycleEpoch && metadata === safeContext()?.chatMetadata) setBusy(false); }
         if (!lifecycleEnabled || epoch !== lifecycleEpoch || signature !== getStableChatSignature() || metadata !== safeContext()?.chatMetadata || !overlay?.isConnected || overlay.classList.contains('mma-hidden')) return;
         const memory = ensureMemory();
@@ -8799,7 +8837,10 @@ async function syncSelectionBeforeGeneration(type) {
     if (!lifecycleEnabled || type === 'quiet' || !getStableChatSignature()) return;
     const epoch = lifecycleEpoch;
     const signature = getStableChatSignature();
-    try { await ensureNotebookStorage(); } catch { /* fail closed */ }
+    const settings = getSettings();
+    if (!notebookFilesReady && !settings.notebookStorage?.format
+        && !Object.keys(settings.characterNotebooks || {}).length && !getExistingMemory()) return;
+    try { await ensureNotebookStorage(getCurrentCharacterKey()); } catch { /* fail closed */ }
     if (lifecycleEnabled && epoch === lifecycleEpoch && signature === getStableChatSignature()) syncExtensionPrompt({createMemory:false});
 }
 
@@ -8910,8 +8951,8 @@ async function resetStoredCharacterNotebook(key) {
     const epoch = lifecycleEpoch;
     resettingNotebookKeys.add(key);
     try {
-        await ensureNotebookStorage();
         await saveMemoryQueue;
+        await ensureNotebookStorage(key);
         if (!lifecycleEnabled || lifecycleEpoch !== epoch) return false;
         const settings = getSettings();
         const notebooks = getNotebookStore(settings);
@@ -8968,6 +9009,7 @@ async function resetStoredCharacterNotebook(key) {
 }
 
 async function openStoredCharacterNotebookResetPopup() {
+    await saveMemoryQueue;
     await ensureNotebookStorage();
     const entries = getStoredCharacterNotebookEntries();
     if (!entries.length) {
@@ -9242,15 +9284,7 @@ function init() {
     // Restore an already-existing injected map prompt quietly, but do not create
     // map DOM, run migrations, or touch chat memory during SillyTavern boot.
     safeInitStep('syncExtensionPromptExistingOnly', () => syncExtensionPrompt({ createMemory: false }));
-    // Async non-blocking preload for shared RP prompts on chat changes.
-    // Opening Map/save explicitly await this same initialization.
-    const epoch = lifecycleEpoch;
-    const startNotebookPreload = () => {
-        preloadHandle = null;
-        if (lifecycleEnabled && epoch === lifecycleEpoch) void ensureNotebookStorage().catch(() => {});
-    };
-    preloadUsesIdle = typeof requestIdleCallback === 'function';
-    preloadHandle = preloadUsesIdle ? requestIdleCallback(startNotebookPreload, {timeout:5000}) : setTimeout(startNotebookPreload,900);
+    // No notebook file access until the current RP or a user action needs it.
 
     safeInitStep('event hooks', () => {
         const { eventSource, event_types } = stContext();
@@ -9303,11 +9337,6 @@ export function onDisable() {
     lifecycleEpoch += 1;
     if (promptSyncTimer !== null) clearTimeout(promptSyncTimer);
     promptSyncTimer = null;
-    if (preloadHandle !== null) {
-        if (preloadUsesIdle) globalThis.cancelIdleCallback?.(preloadHandle);
-        else clearTimeout(preloadHandle);
-    }
-    preloadHandle = null;
     debugHookController?.abort();
     debugHookController = null;
     cancelAuxiliaryJobs('extension disabled');
