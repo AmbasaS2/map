@@ -33,3 +33,28 @@ test('closed notebook sections contain headers only; render and bind on first di
     assert.match(fn,/section.removeEventListener\('toggle', reveal\)/);
     assert.match(fn,/surface.render\(\)/);
 });
+
+test('managed cards reuse the selected notebook state and preserve action markup',()=>{
+    const extract=name=>{const i=source.indexOf('function '+name+'(');assert.ok(i>=0,name);return source.slice(i,source.indexOf('\n}',i)+2);};
+    const fn=['getManagedPanelItems','renderManagedItemCard','renderActionButtons','getEventDisplayTitle','getEventDisplayLocationName','statusLabel'].map(extract).join('\n');
+    const f=new Function(`
+        let reads=0;
+        const memory={managedItems:Array.from({length:300},(_,i)=>({id:'m'+i,status:['held','injected','char_notice','user_notice'][i%4],title:'Item '+i,locationName:'Location '+i,summary:'Synthetic'}))};
+        memory.managedItems.push({id:'ignored',status:'ignored'});
+        const ensureMemory=()=>{reads++;return memory;};
+        const escapeHtml=x=>String(x),isGenericEventTitle=()=>false,stripLong=x=>x,mapControlIcon=x=>x,localizeMapUiText=x=>x,actionToStatus=a=>({inject:'injected',char:'char_notice',user:'user_notice',hold:'held'})[a],renderQuestReward=()=>'';
+        ${fn}
+        return {memory,ensureMemory,getManagedPanelItems,renderManagedItemCard,renderActionButtons,reads:()=>reads};
+    `)();
+    const active=f.getManagedPanelItems(f.ensureMemory());
+    assert.equal(active.length,300);
+    const markup=active.map(f.renderManagedItemCard);
+    assert.equal(f.reads(),1);
+    for(const [i,item] of active.entries()){
+        assert.ok(markup[i].includes(f.renderActionButtons('managed',item.id)));
+        assert.equal((markup[i].match(/aria-pressed="true"/g)||[]).length,1);
+    }
+    assert.equal(f.reads(),301);
+    assert.match(source,/const managed = getManagedPanelItems\(memory\)/);
+    assert.match(source,/const active = getManagedPanelItems\(memory\)/);
+});
