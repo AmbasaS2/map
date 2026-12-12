@@ -7001,7 +7001,11 @@ function closeMap(reason = 'manual') {
     if(overlay)delete overlay.mmaOpenTicket;
     const content=document.getElementById('mma-content');
     if(content)content.inert=false;
-    document.getElementById('mma-open-close')?.classList.add('mma-hidden');
+    const loadingClose=document.getElementById('mma-open-close');
+    if(loadingClose&&!loadingClose.classList.contains('mma-hidden')){
+        loadingClose.classList.add('mma-hidden');
+        setBusy(false);
+    }
     const generationContinues = Boolean(activeMapGeneration);
     pushDebugLog('closeMap', `지도 오버레이를 닫습니다: ${reason}`, {
         exists: Boolean(overlay),
