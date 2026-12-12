@@ -4945,7 +4945,7 @@ function renderNotebookPanel() {
     if (!panel) return;
     syncQuestViewButton(false);
     const memory = ensureMemory();
-    const managed = getManagedPanelItems();
+    const managed = getManagedPanelItems(memory);
     const trackedEntries = Object.entries(memory.trackedPeople || {});
     const searchHistory = memory.searchResults || [];
     const recommendations = (memory.recommendations || []).filter(x => x.collected);
@@ -8221,7 +8221,7 @@ function renderActionPanel(locationFilterId = null, globalView = false) {
     const map = memory.map;
 
     if (globalView) {
-        const active = getManagedPanelItems();
+        const active = getManagedPanelItems(memory);
         panel.innerHTML = `
             <div class="mma-action-panel">
                 <header class="mma-place-header">
@@ -8300,7 +8300,7 @@ function renderManagedItemCard(item) {
             ${item.details ? `<p class="mma-event-detail">${escapeHtml(item.details)}</p>` : ''}
             ${item.type === 'event' ? renderQuestReward(item) : ''}
             <div class="mma-event-actions">
-                ${renderActionButtons('managed', item.id)}
+                ${renderActionButtons('managed', item.id, item.status)}
             </div>
         </article>
     `;
@@ -8808,8 +8808,7 @@ function getActiveInjectionItems(memory = null) {
     return (target.managedItems || []).filter(item => ['injected', 'char_notice', 'user_notice'].includes(item.status));
 }
 
-function getManagedPanelItems() {
-    const memory = ensureMemory();
+function getManagedPanelItems(memory = ensureMemory()) {
     return (memory.managedItems || []).filter(item => ['held', 'injected', 'char_notice', 'user_notice'].includes(item.status));
 }
 
