@@ -4949,6 +4949,8 @@ function renderNotebookPanel() {
     const trackedEntries = Object.entries(memory.trackedPeople || {});
     const searchHistory = memory.searchResults || [];
     const recommendations = (memory.recommendations || []).filter(x => x.collected);
+    const previous=panel.querySelector('.mma-notebook-panel');
+    const expanded=new Set(previous?[...previous.querySelectorAll('details[data-mma-notebook-section][open]')].map(node=>node.dataset.mmaNotebookSection):['managed']);
     panel.innerHTML = `
         <div class="mma-action-panel mma-notebook-panel">
             <header class="mma-place-header">
@@ -4956,27 +4958,40 @@ function renderNotebookPanel() {
                 <button aria-label="위치 카드로 돌아가기" title="위치 카드로 돌아가기" data-action="back">${mapControlIcon('reply', '↩')}</button>
             </header>
             <p class="mma-panel-note">반영 데이터, 추적 중인 인물, 수집한 장소를 한곳에서 볼 수 있습니다. 반영 데이터만 롤플에 반영되고 그 외 정보는 수첩에서만 볼 수 있습니다. 수집한 정보, 추적 중인 인물을 반영 데이터로 변경할 수 있습니다.</p>
-            <details open class="mma-notebook-section"><summary>반영/수집 데이터 <small>${managed.length}</small></summary>${managed.length ? managed.map(item => renderManagedItemCard(item)).join('') : '<p class="mma-empty">반영 또는 수집 중인 항목이 없습니다.</p>'}</details>
-            <details class="mma-notebook-section"><summary>추적 중인 인물 <small>${trackedEntries.length}</small></summary>${trackedEntries.length ? trackedEntries.map(([key, item]) => renderTrackedCard(key, item)).join('') : '<p class="mma-empty">아직 추적 중인 인물이 없습니다.</p>'}</details>
-            <details class="mma-notebook-section"><summary>인물 검색 기록 <small>${searchHistory.length}</small></summary>${searchHistory.length ? searchHistory.map(result => renderSearchHistoryCard(result)).join('') : '<p class="mma-empty">아직 인물 검색 기록이 없습니다.</p>'}</details>
-            <details class="mma-notebook-section"><summary>수집한 검색 장소 <small>${recommendations.length}</small></summary>${recommendations.length ? renderRecommendationCards(recommendations) : '<p class="mma-empty">수집한 검색 장소가 없습니다.</p>'}</details>
+            <details data-mma-notebook-section="managed" class="mma-notebook-section"><summary>반영/수집 데이터 <small>${managed.length}</small></summary></details>
+            <details data-mma-notebook-section="tracked" class="mma-notebook-section"><summary>추적 중인 인물 <small>${trackedEntries.length}</small></summary></details>
+            <details data-mma-notebook-section="search" class="mma-notebook-section"><summary>인물 검색 기록 <small>${searchHistory.length}</small></summary></details>
+            <details data-mma-notebook-section="places" class="mma-notebook-section"><summary>수집한 검색 장소 <small>${recommendations.length}</small></summary></details>
         </div>
     `;
     panel.querySelector('[data-action="back"]')?.addEventListener('click', () => renderLocationPanel(memory.selectedLocationId));
-    panel.querySelectorAll('[data-event-action]').forEach(button => {
-        button.addEventListener('click', () => handleManageAction(button.dataset.type, button.dataset.id, button.dataset.eventAction));
-    });
-    panel.querySelectorAll('[data-track-refresh]').forEach(button => button.addEventListener('click', () => refreshTrackedPerson(button.dataset.trackRefresh)));
-    panel.querySelectorAll('[data-track-route]').forEach(button => button.addEventListener('click', () => showTrackedRoute(button.dataset.trackRoute)));
-    panel.querySelectorAll('[data-track-remove]').forEach(button => button.addEventListener('click', () => removeTrackedPerson(button.dataset.trackRemove)));
-    panel.querySelectorAll('[data-search-open]').forEach(button => button.addEventListener('click', () => {
-        const result = ensureMemory().searchResults?.find(entry => entry.id === button.dataset.searchOpen);
-        if (result) renderPersonSearchResultPanel(result, 'notebook');
-    }));
-    panel.querySelectorAll('[data-search-delete]').forEach(button => button.addEventListener('click', () => deletePersonSearchResult(button.dataset.searchDelete)));
-    wireRecommendationButtons(panel);
+    const renderers={
+        managed:()=>managed.length?managed.map(item=>renderManagedItemCard(item)).join(''):'<p class="mma-empty">반영 또는 수집 중인 항목이 없습니다.</p>',
+        tracked:()=>trackedEntries.length?trackedEntries.map(([key,item])=>renderTrackedCard(key,item)).join(''):'<p class="mma-empty">아직 추적 중인 인물이 없습니다.</p>',
+        search:()=>searchHistory.length?searchHistory.map(result=>renderSearchHistoryCard(result)).join(''):'<p class="mma-empty">아직 인물 검색 기록이 없습니다.</p>',
+        places:()=>recommendations.length?renderRecommendationCards(recommendations):'<p class="mma-empty">수집한 검색 장소가 없습니다.</p>',
+    };
+    for(const section of panel.querySelectorAll('details[data-mma-notebook-section]')){
+        const key=section.dataset.mmaNotebookSection;
+        const hydrate=()=>{
+            if(!section.open||!section.isConnected||!isMapOverlayVisible()||getExistingMemory()!==memory)return;
+            section.removeEventListener('toggle',hydrate);
+            section.insertAdjacentHTML('beforeend',renderers[key]());
+            section.querySelectorAll('[data-track-refresh]').forEach(button=>button.addEventListener('click',()=>refreshTrackedPerson(button.dataset.trackRefresh)));
+            section.querySelectorAll('[data-track-route]').forEach(button=>button.addEventListener('click',()=>showTrackedRoute(button.dataset.trackRoute)));
+            section.querySelectorAll('[data-track-remove]').forEach(button=>button.addEventListener('click',()=>removeTrackedPerson(button.dataset.trackRemove)));
+            section.querySelectorAll('[data-search-open]').forEach(button=>button.addEventListener('click',()=>{
+                const result=ensureMemory().searchResults?.find(entry=>entry.id===button.dataset.searchOpen);
+                if(result)renderPersonSearchResultPanel(result,'notebook');
+            }));
+            section.querySelectorAll('[data-search-delete]').forEach(button=>button.addEventListener('click',()=>deletePersonSearchResult(button.dataset.searchDelete)));
+            wireRecommendationButtons(section);
+            localizeMapUiTree(section);
+        };
+        section.open=expanded.has(key);
+        if(section.open)hydrate();else section.addEventListener('toggle',hydrate);
+    }
 }
-
 
 let visibleTrackedRouteKey = '';
 const trackedRouteRenderKeys = new WeakMap();
@@ -6901,7 +6916,7 @@ function createRoot() {
     root.innerHTML = `
         <div id="mma-overlay" class="mma-hidden" aria-hidden="true">
             <div id="mma-window" role="dialog" aria-label="Map / S.H.I.E.L.D. Field Locator / Bonbon Board">
-                <div id="mma-busy" class="mma-hidden"><span class="mma-spinner"></span><span id="mma-busy-text">지도 확인 중...</span></div>
+                <div id="mma-busy" class="mma-hidden"><span class="mma-spinner"></span><span id="mma-busy-text">지도 확인 중...</span><button type="button" id="mma-open-close" class="mma-managed-button mma-hidden">닫기</button></div>
                 <div id="mma-content"></div>
             </div>
         </div>
@@ -6916,6 +6931,7 @@ function createRoot() {
     document.getElementById('mma-overlay')?.addEventListener('click', (event) => {
         if (event.target.id === 'mma-overlay') closeMap('overlay-click');
     });
+    document.getElementById('mma-open-close')?.addEventListener('click',()=>closeMap('storage-loading-close'));
 }
 
 async function openMap() {
@@ -6923,6 +6939,10 @@ async function openMap() {
     const epoch = lifecycleEpoch;
     const signature = getStableChatSignature();
     const metadata = safeContext()?.chatMetadata;
+    let overlay;
+    const ticket={};
+    const current=()=>lifecycleEnabled&&epoch===lifecycleEpoch&&signature===getStableChatSignature()&&
+        metadata===safeContext()?.chatMetadata&&overlay?.isConnected&&!overlay.classList.contains('mma-hidden')&&overlay.mmaOpenTicket===ticket;
     try {
         setupDebugHooks();
         pushDebugLog('openMap.start', '지도를 여는 중입니다.');
@@ -6937,14 +6957,26 @@ async function openMap() {
         observeMapUiLocale(document.getElementById(EXTENSION_ROOT_ID));
         applyFontScale();
         applyThemeClass();
-        const overlay = document.getElementById('mma-overlay');
-        overlay?.classList.remove('mma-hidden');
+        overlay = document.getElementById('mma-overlay');
+        overlay.mmaOpenTicket=ticket;
+        overlay.classList.remove('mma-hidden');
         overlay?.setAttribute('aria-hidden', 'false');
         startMarauderSerifProtection();
-        setBusy(true, '공용 수첩 저장소 확인 중...');
-        try { await ensureNotebookStorage(getCurrentCharacterKey()); }
-        finally { if (lifecycleEnabled && epoch === lifecycleEpoch && metadata === safeContext()?.chatMetadata) setBusy(false); }
-        if (!lifecycleEnabled || epoch !== lifecycleEpoch || signature !== getStableChatSignature() || metadata !== safeContext()?.chatMetadata || !overlay?.isConnected || overlay.classList.contains('mma-hidden')) return;
+        const owner=getCurrentCharacterKey();
+        if(notebookStorageInit||!notebookFilesReady||(!notebookAllFilesReady&&!loadedNotebookOwners.has(owner))){
+            const content=document.getElementById('mma-content');
+            const close=document.getElementById('mma-open-close');
+            content.inert=true;
+            close.classList.remove('mma-hidden');
+            setBusy(true, '공용 수첩 저장소 확인 중...');
+            try { await ensureNotebookStorage(owner); }
+            finally {
+                if(current()){
+                    content.inert=false;close.classList.add('mma-hidden');setBusy(false);
+                }
+            }
+        }
+        if(!current())return;
         const memory = ensureMemory();
         pushDebugLog('openMap.visible', '지도 오버레이를 표시했습니다.', {
             theme: getThemeKey(),
@@ -6956,7 +6988,7 @@ async function openMap() {
     } catch (error) {
         pushDebugLog('openMap.error', '지도 열기 실패', error);
         console.error('[MarauderMap] openMap failed:', error);
-        if (lifecycleEnabled && epoch === lifecycleEpoch && metadata === safeContext()?.chatMetadata) renderFailurePanel('공용 수첩 저장소 오류', '공용 수첩 파일을 확인하지 못했습니다. 지도 데이터는 삭제되지 않았습니다.');
+        if (current()) renderFailurePanel('공용 수첩 저장소 오류', '공용 수첩 파일을 확인하지 못했습니다. 지도 데이터는 삭제되지 않았습니다.');
     }
 }
 
@@ -6966,6 +6998,10 @@ function closeMap(reason = 'manual') {
     activeMapConfirmation?.();
     if (mapResizeState) endMapResize();
     const overlay = document.getElementById('mma-overlay');
+    if(overlay)delete overlay.mmaOpenTicket;
+    const content=document.getElementById('mma-content');
+    if(content)content.inert=false;
+    document.getElementById('mma-open-close')?.classList.add('mma-hidden');
     const generationContinues = Boolean(activeMapGeneration);
     pushDebugLog('closeMap', `지도 오버레이를 닫습니다: ${reason}`, {
         exists: Boolean(overlay),
@@ -9010,14 +9046,6 @@ async function resetStoredCharacterNotebook(key) {
 }
 
 async function openStoredCharacterNotebookResetPopup() {
-    await saveMemoryQueue;
-    await ensureNotebookStorage();
-    const entries = getStoredCharacterNotebookEntries();
-    if (!entries.length) {
-        toast('초기화할 공용 지도 저장 데이터가 없습니다.', 'info');
-        return;
-    }
-
     const content = document.createElement('div');
     const question = document.createElement('strong');
     question.textContent = '어떤 캐릭터의 공용 지도 데이터를 초기화할까요?';
@@ -9029,27 +9057,49 @@ async function openStoredCharacterNotebookResetPopup() {
     select.style.width = '100%';
     select.style.maxWidth = '100%';
     select.style.boxSizing = 'border-box';
-    for (const entry of entries) {
-        const option = document.createElement('option');
-        option.value = entry.key;
-        option.textContent = entry.label;
-        option.selected = entry.isCurrent;
-        select.appendChild(option);
-    }
+    select.disabled=true;
+    const status=document.createElement('p');
+    status.setAttribute('role','status');
+    status.textContent=localizeMapUiText('공용 수첩 저장소 확인 중...');
     const warning = document.createElement('p');
     warning.textContent = '다른 기기의 SillyTavern을 닫거나 새로고침한 뒤 진행해 주세요.';
-    content.append(question, explanation, select, warning);
+    content.append(question, explanation, select, status, warning);
 
     // This single confirmation popup contains both the real stored-key select
     // and the complete deletion warning; no second confirmation is shown.
     localizeMapUiTree(content);
+    let closed=false,ready=false;
+    const epoch=lifecycleEpoch;
     const popup = new Popup(content, POPUP_TYPE.CONFIRM, null, {
         okButton: localizeMapUiText('공용 데이터 초기화'),
         cancelButton: localizeMapUiText('취소'),
         leftAlign: true,
+        onClosing:({result})=>result!==POPUP_RESULT.AFFIRMATIVE||ready&&!!select.value,
+        onOpen:()=>{void hydrate();},
     });
-    const epoch = lifecycleEpoch;
+    const ok=popup.dlg.querySelector('.popup-button-ok');
+    if(ok)ok.disabled=true;
+    async function hydrate(){
+        try{
+            await saveMemoryQueue;
+            if(closed||!popup.dlg.open||!lifecycleEnabled||lifecycleEpoch!==epoch)return;
+            await ensureNotebookStorage();
+            if(closed||!popup.dlg.open||!lifecycleEnabled||lifecycleEpoch!==epoch)return;
+            const entries=getStoredCharacterNotebookEntries();
+            for (const entry of entries) {
+                const option = document.createElement('option');
+                option.value = entry.key;
+                option.textContent = entry.label;
+                option.selected = entry.isCurrent;
+                select.appendChild(option);
+            }
+            ready=entries.length>0;select.disabled=!ready;
+            if(ok)ok.disabled=!ready;
+            status.textContent=ready?'':localizeMapUiText('초기화할 공용 지도 저장 데이터가 없습니다.');
+        }catch(error){if(!closed&&popup.dlg.open)status.textContent=localizeMapUiText('공용 수첩 저장소 오류');}
+    }
     const result = await popup.show();
+    closed=true;
     if (!lifecycleEnabled || lifecycleEpoch !== epoch || result !== POPUP_RESULT.AFFIRMATIVE) return;
     try { await resetStoredCharacterNotebook(String(select.value || '')); }
     catch (error) {
