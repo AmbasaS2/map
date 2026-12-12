@@ -26,7 +26,8 @@ test('native Chromium DOM: localized changes, font protection, marker identity, 
         part('function normalizePreviousMapSnapshot(', 'function createPreviousMapSnapshot('),
         part('function setupDebugHooks()', 'function setupOverlayDebugObserver('),
         part('function getViewportHeight()', 'function createRoot('),
-        part('function closeMap(', 'function setBusy('),
+        part('function openMap()', 'function renderSpellScreen('),
+        part('function renderNotebookPanel()', "let visibleTrackedRouteKey = '';"),
         part('let showMapPeople = true;', 'function renderDiscoveryListPanel('),
         part('function renderActionButtons(', 'function getManageTargetInfo('),
         part('function actionToStatus(', 'function snapshotManagedItem('),
@@ -36,6 +37,17 @@ test('native Chromium DOM: localized changes, font protection, marker identity, 
     const harness = `
 const EXTENSION_ROOT_ID = 'mma-test-root';
 const mapLocaleObservers = new Map();
+let lifecycleEnabled=true,lifecycleEpoch=1,metadata={},pendingReads=[],viewCalls=0,bookReadCalls=0,actions=[];
+const getStableChatSignature=()=> 'same',safeContext=()=>({chatMetadata:metadata}),isContextReady=()=>true,
+getSettings=()=>({}),createRoot=()=>{},loadMapControlFont=()=>Promise.resolve(),applyFontScale=()=>{},applyThemeClass=()=>{},
+getCurrentCharacterKey=()=> 'character',renderSpellScreen=()=>{viewCalls++;},renderFailurePanel=()=>{throw Error('unexpected failure UI');},
+ensureNotebookStorage=()=>{bookReadCalls++;return new Promise(resolve=>pendingReads.push(resolve));};
+const getManagedPanelItems=()=>[],renderManagedItemCard=()=>'',renderTrackedCard=key=>'<button data-track-refresh="'+key+'">refresh</button>',
+renderSearchHistoryCard=result=>'<button data-search-open="'+result.id+'">view</button>',
+renderRecommendationCards=items=>'<button data-event-action="hold" data-id="'+items[0].id+'">hold</button>',
+refreshTrackedPerson=key=>actions.push(key),removeTrackedPerson=()=>{},deletePersonSearchResult=()=>{},
+renderPersonSearchResultPanel=result=>actions.push(result.id),handleManageAction=(_type,id)=>actions.push(id),
+wireRecommendationButtons=root=>root.querySelectorAll('[data-event-action]').forEach(button=>button.addEventListener('click',()=>handleManageAction('',button.dataset.id)));
 const ENGLISH_UI = { '닫기': 'Close', '검색': 'Search', '수첩': 'Notebook' };
 const getMapUiDictionary = () => ENGLISH_UI;
 const formatMapUiTemplate = (locale, key, value) => key === 'routeLegend' ? '👣 ' + value : value;
@@ -249,8 +261,34 @@ async function renderTest(nextTheme) {
         assert(measurements === closedMeasurements && panel.firstElementChild === hiddenCard, 'closed map measured or rendered');
     }
 }
+async function popupCostTest(){
+    reset('modern');
+    const panel=el('mma-side-panel');
+    memory.searchResults=[{id:'history1'}];memory.recommendations=[{id:'place1',collected:true}];
+    renderNotebookPanel();
+    const tracked=q('[data-mma-notebook-section="tracked"]'),history=q('[data-mma-notebook-section="history"]'),places=q('[data-mma-notebook-section="places"]');
+    assert(!tracked.querySelector('button')&&!history.querySelector('button')&&!places.querySelector('button'),'closed sections were rendered');
+    tracked.open=true;await tick();assert(tracked.querySelector('button'),'tracked disclosure not loaded');
+    const button=tracked.querySelector('button');tracked.open=false;await tick();tracked.open=true;await tick();
+    assert(tracked.querySelector('button')===button,'reopening rebuilt section');button.click();assert(actions.join(',')==='t','tracked handler failed');
+    places.open=true;await tick();places.querySelector('button').click();assert(actions.join(',')==='t,place1','recommendation handler duplicated');
+    history.open=true;await tick();history.querySelector('button').click();assert(actions.join(',')==='t,place1,history1','history handler failed');
+    reset('modern');memory.map=null;
+    el('mma-window').insertAdjacentHTML('beforeend','<div id="mma-busy" class="mma-hidden"><span id="mma-busy-text"></span><button id="mma-open-close" class="mma-hidden">close</button></div>');
+    el('mma-open-close').addEventListener('click',()=>closeMap());
+    const first=openMap();
+    assert(bookReadCalls===1&&!el('mma-open-close').classList.contains('mma-hidden'),'opening did not expose close during read');
+    el('mma-open-close').click();
+    const second=openMap();
+    pendingReads.shift()();await first;
+    assert(viewCalls===0&&!el('mma-open-close').classList.contains('mma-hidden'),'old read completed a new open');
+    pendingReads.shift()();await second;
+    assert(viewCalls===1&&el('mma-open-close').classList.contains('mma-hidden'),'latest open did not finish');
+    closeMap();
+}
 (async () => {
     try {
+        await popupCostTest();
         await fontTest();
         await localeTest();
         for (const current of ['marauder','modern','around']) await renderTest(current);

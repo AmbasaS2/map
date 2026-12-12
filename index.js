@@ -4949,6 +4949,7 @@ function renderNotebookPanel() {
     const trackedEntries = Object.entries(memory.trackedPeople || {});
     const searchHistory = memory.searchResults || [];
     const recommendations = (memory.recommendations || []).filter(x => x.collected);
+    const previouslyOpen = new Set(Array.from(panel.querySelectorAll('.mma-notebook-panel > details[open][data-mma-notebook-section]'), detail => detail.dataset.mmaNotebookSection));
     panel.innerHTML = `
         <div class="mma-action-panel mma-notebook-panel">
             <header class="mma-place-header">
@@ -4956,25 +4957,44 @@ function renderNotebookPanel() {
                 <button aria-label="위치 카드로 돌아가기" title="위치 카드로 돌아가기" data-action="back">${mapControlIcon('reply', '↩')}</button>
             </header>
             <p class="mma-panel-note">반영 데이터, 추적 중인 인물, 수집한 장소를 한곳에서 볼 수 있습니다. 반영 데이터만 롤플에 반영되고 그 외 정보는 수첩에서만 볼 수 있습니다. 수집한 정보, 추적 중인 인물을 반영 데이터로 변경할 수 있습니다.</p>
-            <details open class="mma-notebook-section"><summary>반영/수집 데이터 <small>${managed.length}</small></summary>${managed.length ? managed.map(item => renderManagedItemCard(item)).join('') : '<p class="mma-empty">반영 또는 수집 중인 항목이 없습니다.</p>'}</details>
-            <details class="mma-notebook-section"><summary>추적 중인 인물 <small>${trackedEntries.length}</small></summary>${trackedEntries.length ? trackedEntries.map(([key, item]) => renderTrackedCard(key, item)).join('') : '<p class="mma-empty">아직 추적 중인 인물이 없습니다.</p>'}</details>
-            <details class="mma-notebook-section"><summary>인물 검색 기록 <small>${searchHistory.length}</small></summary>${searchHistory.length ? searchHistory.map(result => renderSearchHistoryCard(result)).join('') : '<p class="mma-empty">아직 인물 검색 기록이 없습니다.</p>'}</details>
-            <details class="mma-notebook-section"><summary>수집한 검색 장소 <small>${recommendations.length}</small></summary>${recommendations.length ? renderRecommendationCards(recommendations) : '<p class="mma-empty">수집한 검색 장소가 없습니다.</p>'}</details>
+            <details open class="mma-notebook-section" data-mma-notebook-section="managed"><summary>반영/수집 데이터 <small>${managed.length}</small></summary>${managed.length ? managed.map(item => renderManagedItemCard(item)).join('') : '<p class="mma-empty">반영 또는 수집 중인 항목이 없습니다.</p>'}</details>
+            <details class="mma-notebook-section" data-mma-notebook-section="tracked"><summary>추적 중인 인물 <small>${trackedEntries.length}</small></summary></details>
+            <details class="mma-notebook-section" data-mma-notebook-section="history"><summary>인물 검색 기록 <small>${searchHistory.length}</small></summary></details>
+            <details class="mma-notebook-section" data-mma-notebook-section="places"><summary>수집한 검색 장소 <small>${recommendations.length}</small></summary></details>
         </div>
     `;
     panel.querySelector('[data-action="back"]')?.addEventListener('click', () => renderLocationPanel(memory.selectedLocationId));
-    panel.querySelectorAll('[data-event-action]').forEach(button => {
+    const wireEvents = root => root.querySelectorAll('[data-event-action]').forEach(button => {
         button.addEventListener('click', () => handleManageAction(button.dataset.type, button.dataset.id, button.dataset.eventAction));
     });
-    panel.querySelectorAll('[data-track-refresh]').forEach(button => button.addEventListener('click', () => refreshTrackedPerson(button.dataset.trackRefresh)));
-    panel.querySelectorAll('[data-track-route]').forEach(button => button.addEventListener('click', () => showTrackedRoute(button.dataset.trackRoute)));
-    panel.querySelectorAll('[data-track-remove]').forEach(button => button.addEventListener('click', () => removeTrackedPerson(button.dataset.trackRemove)));
-    panel.querySelectorAll('[data-search-open]').forEach(button => button.addEventListener('click', () => {
-        const result = ensureMemory().searchResults?.find(entry => entry.id === button.dataset.searchOpen);
-        if (result) renderPersonSearchResultPanel(result, 'notebook');
-    }));
-    panel.querySelectorAll('[data-search-delete]').forEach(button => button.addEventListener('click', () => deletePersonSearchResult(button.dataset.searchDelete)));
-    wireRecommendationButtons(panel);
+    wireEvents(panel.querySelector('[data-mma-notebook-section="managed"]'));
+    const mountSection = (key, markup, wire) => {
+        const detail = panel.querySelector('[data-mma-notebook-section="' + key + '"]');
+        const mount = () => {
+            if (!detail.open || !detail.isConnected || !isMapOverlayVisible()) return;
+            detail.removeEventListener('toggle', mount);
+            detail.insertAdjacentHTML('beforeend', markup());
+            wire(detail);
+        };
+        detail.addEventListener('toggle', mount);
+        if (previouslyOpen.has(key)) { detail.open = true; mount(); }
+    };
+    mountSection('tracked', () => trackedEntries.length ? trackedEntries.map(([key,item]) => renderTrackedCard(key,item)).join('') : '<p class="mma-empty">아직 추적 중인 인물이 없습니다.</p>', root => {
+        wireEvents(root);
+        root.querySelectorAll('[data-track-refresh]').forEach(button => button.addEventListener('click', () => refreshTrackedPerson(button.dataset.trackRefresh)));
+        root.querySelectorAll('[data-track-route]').forEach(button => button.addEventListener('click', () => showTrackedRoute(button.dataset.trackRoute)));
+        root.querySelectorAll('[data-track-remove]').forEach(button => button.addEventListener('click', () => removeTrackedPerson(button.dataset.trackRemove)));
+    });
+    mountSection('history', () => searchHistory.length ? searchHistory.map(result => renderSearchHistoryCard(result)).join('') : '<p class="mma-empty">아직 인물 검색 기록이 없습니다.</p>', root => {
+        root.querySelectorAll('[data-search-open]').forEach(button => button.addEventListener('click', () => {
+            const result = ensureMemory().searchResults?.find(entry => entry.id === button.dataset.searchOpen);
+            if (result) renderPersonSearchResultPanel(result, 'notebook');
+        }));
+        root.querySelectorAll('[data-search-delete]').forEach(button => button.addEventListener('click', () => deletePersonSearchResult(button.dataset.searchDelete)));
+    });
+    // The recommendation helper already binds its own event actions. Do not
+    // attach the same handler twice when these cards are revealed.
+    mountSection('places', () => recommendations.length ? renderRecommendationCards(recommendations) : '<p class="mma-empty">수집한 검색 장소가 없습니다.</p>', wireRecommendationButtons);
 }
 
 
@@ -6901,7 +6921,7 @@ function createRoot() {
     root.innerHTML = `
         <div id="mma-overlay" class="mma-hidden" aria-hidden="true">
             <div id="mma-window" role="dialog" aria-label="Map / S.H.I.E.L.D. Field Locator / Bonbon Board">
-                <div id="mma-busy" class="mma-hidden"><span class="mma-spinner"></span><span id="mma-busy-text">지도 확인 중...</span></div>
+                <div id="mma-busy" class="mma-hidden"><span class="mma-spinner"></span><span id="mma-busy-text">지도 확인 중...</span><button type="button" id="mma-open-close" class="mma-managed-button mma-hidden">닫기</button></div>
                 <div id="mma-content"></div>
             </div>
         </div>
@@ -6913,6 +6933,7 @@ function createRoot() {
     applyFontScale();
     applyThemeClass();
 
+    document.getElementById('mma-open-close')?.addEventListener('click', () => closeMap('open-cancel'));
     document.getElementById('mma-overlay')?.addEventListener('click', (event) => {
         if (event.target.id === 'mma-overlay') closeMap('overlay-click');
     });
@@ -6923,6 +6944,8 @@ async function openMap() {
     const epoch = lifecycleEpoch;
     const signature = getStableChatSignature();
     const metadata = safeContext()?.chatMetadata;
+    let overlay, ticket;
+    const current = () => lifecycleEnabled && epoch === lifecycleEpoch && signature === getStableChatSignature() && metadata === safeContext()?.chatMetadata && overlay?.isConnected && !overlay.classList.contains('mma-hidden') && overlay.mmaOpenRequest === ticket;
     try {
         setupDebugHooks();
         pushDebugLog('openMap.start', '지도를 여는 중입니다.');
@@ -6937,14 +6960,21 @@ async function openMap() {
         observeMapUiLocale(document.getElementById(EXTENSION_ROOT_ID));
         applyFontScale();
         applyThemeClass();
-        const overlay = document.getElementById('mma-overlay');
-        overlay?.classList.remove('mma-hidden');
+        overlay = document.getElementById('mma-overlay');
+        if (!overlay) return;
+        ticket = {};
+        overlay.mmaOpenRequest = ticket;
+        overlay.classList.remove('mma-hidden');
         overlay?.setAttribute('aria-hidden', 'false');
         startMarauderSerifProtection();
+        const close = document.getElementById('mma-open-close');
+        close?.classList.remove('mma-hidden');
         setBusy(true, '공용 수첩 저장소 확인 중...');
         try { await ensureNotebookStorage(getCurrentCharacterKey()); }
-        finally { if (lifecycleEnabled && epoch === lifecycleEpoch && metadata === safeContext()?.chatMetadata) setBusy(false); }
-        if (!lifecycleEnabled || epoch !== lifecycleEpoch || signature !== getStableChatSignature() || metadata !== safeContext()?.chatMetadata || !overlay?.isConnected || overlay.classList.contains('mma-hidden')) return;
+        finally {
+            if (current()) { close?.classList.add('mma-hidden'); setBusy(false); }
+        }
+        if (!current()) return;
         const memory = ensureMemory();
         pushDebugLog('openMap.visible', '지도 오버레이를 표시했습니다.', {
             theme: getThemeKey(),
@@ -6956,7 +6986,7 @@ async function openMap() {
     } catch (error) {
         pushDebugLog('openMap.error', '지도 열기 실패', error);
         console.error('[MarauderMap] openMap failed:', error);
-        if (lifecycleEnabled && epoch === lifecycleEpoch && metadata === safeContext()?.chatMetadata) renderFailurePanel('공용 수첩 저장소 오류', '공용 수첩 파일을 확인하지 못했습니다. 지도 데이터는 삭제되지 않았습니다.');
+        if (current()) renderFailurePanel('공용 수첩 저장소 오류', '공용 수첩 파일을 확인하지 못했습니다. 지도 데이터는 삭제되지 않았습니다.');
     }
 }
 
@@ -6972,6 +7002,8 @@ function closeMap(reason = 'manual') {
         wasHidden: overlay?.classList?.contains('mma-hidden') ?? null,
         generationContinues,
     });
+    if (overlay) overlay.mmaOpenRequest = null;
+    document.getElementById('mma-open-close')?.classList.add('mma-hidden');
     overlay?.classList.add('mma-hidden');
     overlay?.setAttribute('aria-hidden', 'true');
     stopMarauderSerifProtection();
