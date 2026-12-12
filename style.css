@@ -11018,3 +11018,8 @@ button.mma-footstep:focus-visible em {
   #mma-window .mma-map-layout {gap:6px!important}
   #mma-window .mma-map-screen .mma-toolbar > .mma-world-summary {font-size:12px!important; line-height:1.45}
 }
+
+/* Storage verification must not expose old chat controls or block closing. */
+#mma-storage-close { display:none; }
+#mma-overlay.mma-storage-preparing #mma-storage-close { display:inline-flex; }
+#mma-overlay.mma-storage-preparing #mma-content { visibility:hidden; }
