@@ -6609,7 +6609,38 @@ function parseJson(text, label = '') {
         );
         return parsed;
     } catch (firstError) {
-        const match = candidate.match(/\{[\s\S]*\}/);
+        // Only scan outside JSON strings and provider reasoning. Never
+        // salvage nested fields from a truncated response or guess between objects.
+        let found = null, ambiguous = false;
+        const start = /<think(?:ing)?>|[\[{]/gi;
+        for (let hit; (hit = start.exec(candidate));) {
+            if (hit[0][0] === '<') {
+                const close = hit[0].length === 7 ? /<\/think>/ig : /<\/thinking>/ig;
+                close.lastIndex = start.lastIndex;
+                if (!close.test(candidate)) return null;
+                start.lastIndex = close.lastIndex;
+                continue;
+            }
+            let depth = 1, quoted = false, i = start.lastIndex;
+            for (; depth && i < candidate.length; i++) {
+                const ch = candidate[i];
+                if (quoted && ch === '\\') i++;
+                else if (ch === '"') quoted = !quoted;
+                else if (!quoted && (ch === '{' || ch === '[')) depth++;
+                else if (!quoted && (ch === '}' || ch === ']')) depth--;
+            }
+            if (depth) return null;
+            start.lastIndex = i;
+            const part = candidate.slice(hit.index, i);
+            if (hit[0] === '[') {
+                if (/^\[\s*[\[{]/.test(part)) return null;
+                continue;
+            }
+            if (!/^\{\s*["}]/.test(part)) continue;
+            if (found) { ambiguous = true; break; }
+            found = part;
+        }
+        const match = !ambiguous && found ? [found] : null;
         if (!match) {
             const startsAsJson = /^\s*(?:```(?:json)?[ \t]*\r?\n)?\{/.test(raw);
             if (label) pushDebugLog(
