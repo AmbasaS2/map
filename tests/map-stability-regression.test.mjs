@@ -219,3 +219,14 @@ test('stale sequential index updates merge; quarantine persists and known orphan
         assert.ok(server.files.has(notebookPath('orphan')));
     }finally{globalThis.fetch=oldFetch;globalThis.FileReader=oldReader}
 });
+
+test('map accepts a unique wrapped object without mixing reasoning or inventing a missing parent',()=>{
+ const parse=Function(source.match(/function unwrapWholeJsonCodeFence[\s\S]*?\nfunction parseJson[\s\S]*?\n\}/)[0]+';return parseJson')();
+ const value={locations:[{name:'{Wharf} <think>keep</think>'}]};
+ const json=JSON.stringify(value);
+ assert.deepEqual(parse('Note {literal} answer '+json),value);
+ assert.deepEqual(parse('<think>{"fake":1}</think> [answer] '+json),value);
+ assert.equal(parse(json+' '+json),null);
+ assert.equal(parse('{"locations":['+json),null);
+ assert.equal(parse('<think>'+json),null);
+});
