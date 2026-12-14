@@ -7252,7 +7252,6 @@ function renderMapView() {
                 <div class="mma-top-right">
                     <button class="mma-managed-button mma-close-button" data-action="close" aria-label="${isBonbonTheme() ? '게임 상자 닫기' : '닫기'}" title="${isBonbonTheme() ? '게임 상자 닫기' : '닫기'}">${escapeHtml(theme.closeText)}</button>
                     <nav class="mma-toolbar-actions" aria-label="지도 버튼">
-                    <button type="button" id="mma-map-guide" class=""><i class="fa-solid fa-circle-question" aria-hidden="true"></i></button>
                         <button aria-label="${isModernTheme() ? '현재 작전 구역 위치 신호 다시 스캔' : '현재 지도를 이어서 갱신'}" title="${isModernTheme() ? '현재 작전 구역 위치 신호 다시 스캔' : '현재 지도를 이어서 갱신'}" data-action="refresh-all">${mapControlIcon('arrows-rotate', '↻')}</button>
                         <button aria-label="새 지도로 처음부터 다시 생성 (수첩은 유지)" title="새 지도로 처음부터 다시 생성 (수첩은 유지)" data-action="refresh-fresh">${mapControlIcon('file-circle-plus', '+')}</button>
                         <button aria-label="${isModernTheme() ? '직전 위치 신호 기록 복원' : '이전 지도 불러오기'}" title="${isModernTheme() ? '직전 위치 신호 기록 복원' : '이전 지도 불러오기'}" data-action="restore-previous-map" ${hasPreviousMapSnapshot(memory) ? '' : 'disabled'}>${mapControlIcon('reply', '↩')}</button>
@@ -7260,6 +7259,7 @@ function renderMapView() {
                         <button aria-label="검색" title="검색" data-action="recommend">${mapControlIcon('magnifying-glass', '⌕')}</button>
                         <button aria-label="수첩" title="수첩" data-action="notebook">${mapControlIcon('book', '▤')}</button>
                         <button aria-label="지도 메모리 보기" title="지도 메모리 보기" data-action="memory">${mapControlIcon('brain', '▤')}</button>
+                        <button type="button" id="mma-map-guide">${mapControlIcon('circle-question', '?')}</button>
                     </nav>
                 </div>
             </header>
@@ -7282,8 +7282,8 @@ function renderMapView() {
     content.querySelector('[data-action="refresh-all"]')?.addEventListener('click', () => generateMap(true));
     const guideButton = content.querySelector('#mma-map-guide');
     if (guideButton) {
-        guideButton.setAttribute('aria-label', guideButton.title = /^ko/i.test(getCurrentLocale()) ? '빠른 안내' : 'Quick guide');
-        guideButton.onclick = () => openQuickGuide();
+        guideButton.setAttribute('aria-label', guideButton.title = /^ko/i.test(getCurrentLocale()) ? '사용 안내' : 'User guide');
+        guideButton.onclick = () => openQuickGuide('board');
     }
     content.querySelector('[data-action="refresh-fresh"]')?.addEventListener('click', async () => {
         const accepted = await askMapConfirmation(mapUiFormat('fresh'));
@@ -9224,8 +9224,12 @@ function setupExtensionButtonInSettings() {
     settingsContainer.appendChild(block);
     const guideButton = block.querySelector('#mma-settings-guide');
     if (guideButton) {
-        guideButton.setAttribute('aria-label', guideButton.title = /^ko/i.test(getCurrentLocale()) ? '빠른 안내' : 'Quick guide');
-        guideButton.onclick = () => openQuickGuide();
+        guideButton.setAttribute('aria-label', guideButton.title = /^ko/i.test(getCurrentLocale()) ? '사용 안내' : 'User guide');
+        const header = block.querySelector('.inline-drawer-header');
+        const chevron = header?.querySelector('.inline-drawer-icon');
+        if (chevron) header.insertBefore(guideButton, chevron);
+        guideButton.style.cssText = 'flex:0 0 auto;margin-inline-start:auto;margin-block:0;padding:0;min-width:1.8em;width:1.8em;height:1.8em;border:0;background:transparent;box-shadow:none;';
+        guideButton.onclick = event => { event.preventDefault(); event.stopPropagation(); return openQuickGuide('settings'); };
     }
 
     block.querySelector('#mma-theme-setting')?.addEventListener('change', (event) => {
@@ -9491,30 +9495,430 @@ export function onDisable() {
     document.body?.classList.remove('mma-control-font-ready');
 }
 
-function openQuickGuide() {
+function openQuickGuide(topic = 'board') {
     const ko = /^ko/i.test(getCurrentLocale());
-    const [heading, ...lines] = [
-        ko ? "지도와 수첩" : "Map and notebook",
-        ko ? "연결 프로필을 고르고 확장 메뉴에서 지도를 여세요. 같은 장소에서 이야기가 이어지면 갱신하고, 배경이 달라졌다면 새 지도를 만드세요." : "Choose a profile and open Map from Extensions. Refresh to continue at the same location, or create a new map when the setting changes.",
-        ko ? "새 지도를 만들어도 수첩은 남습니다. 지도에서 살펴본 정보 중 RP에 쓸 내용만 직접 적용하세요." : "Creating a new map keeps your notebook. Apply only the discoveries you want to bring into the RP.",
-    ];
-    const panel = document.createElement('section');
-    panel.dataset.quickGuide = 'map';
-    const title = document.createElement('h3');
-    title.textContent = heading;
-    panel.append(title);
-    for (const line of lines) {
-        const paragraph = document.createElement('p');
-        paragraph.textContent = line;
-        panel.append(paragraph);
+    const panel = buildAmbasaGuide(document, {
+  "title": [
+    "지도 사용 안내",
+    "Map guide"
+  ],
+  "starts": {
+    "map": "board",
+    "settings": "start",
+    "toolbar": "board"
+  },
+  "pages": [
+    {
+      "key": "start",
+      "nav": [
+        "지도 생성",
+        "Start"
+      ],
+      "heading": [
+        "현재 RP의 주변 세계를 펼치기",
+        "Explore the world around the current RP"
+      ],
+      "lead": [
+        "확장 관리에서 연결 프로필, 테마와 출력 모드를 설정한 뒤 확장 메뉴에서 지도를 여세요.",
+        "Choose a connection, theme and output mode in settings, then open Map from Extensions."
+      ],
+      "steps": [
+        {
+          "icon": "plug",
+          "label": [
+            "연결 프로필",
+            "Connection profile"
+          ],
+          "body": [
+            "메인 API나 별도 프로필을 선택합니다. 지도 생성과 탐색은 선택한 연결을 사용합니다.",
+            "Choose the main API or a separate profile. Generation and exploration use that connection."
+          ]
+        },
+        {
+          "icon": "map-location-dot",
+          "label": [
+            "지도 테마",
+            "Theme"
+          ],
+          "body": [
+            "현재 RP 분위기와 취향에 맞는 테마를 선택하세요. 글씨 크기도 조절할 수 있습니다.",
+            "Choose a theme that fits the RP and adjust the text size if needed."
+          ]
+        },
+        {
+          "icon": "rotate",
+          "label": [
+            "이어서 갱신 또는 새 지도",
+            "Refresh or new map"
+          ],
+          "body": [
+            "같은 배경이 이어지면 갱신하고 장소나 세계가 크게 바뀌면 새 지도를 생성하세요. 새 지도에도 수첩은 유지됩니다.",
+            "Refresh when the setting continues; generate a fresh map after a major change. The notebook is kept."
+          ]
+        }
+      ]
+    },
+    {
+      "key": "board",
+      "nav": [
+        "지도판",
+        "Map board"
+      ],
+      "heading": [
+        "장소, 인물, 퀘스트 살펴보기",
+        "Inspect places, people and quests"
+      ],
+      "lead": [
+        "지도의 표식을 누르면 상세 정보를 볼 수 있습니다. 정보를 읽는 것만으로는 RP에 반영되지 않습니다.",
+        "Select map markers to inspect details. Reading a discovery alone does not inject it into RP."
+      ],
+      "steps": [
+        {
+          "icon": "location-dot",
+          "label": [
+            "장소",
+            "Places"
+          ],
+          "body": [
+            "현재 상황, 주변 인물과 퀘스트를 살펴봅니다. 장소 카드의 갱신은 해당 장소만 다시 확인합니다.",
+            "Inspect the situation, nearby people and quests. A place card's refresh updates only that place."
+          ]
+        },
+        {
+          "icon": "user",
+          "label": [
+            "인물",
+            "People"
+          ],
+          "body": [
+            "발자국이나 위치 표식을 눌러 행동과 관계, 이어갈 단서를 확인합니다. 저장된 상세가 없으면 생성할 수 있습니다.",
+            "Select a person marker for actions, relationships and leads. Missing details may be generated."
+          ]
+        },
+        {
+          "icon": "list",
+          "label": [
+            "퀘스트",
+            "Quests"
+          ],
+          "body": [
+            "지도판 아래 목록에서 각 장소의 사건과 반영 상태를 확인합니다. 장소 이름을 눌러 이동할 수 있습니다.",
+            "Check events and application status in the quest list. Select a place to navigate to it."
+          ]
+        },
+        {
+          "icon": "circle-info",
+          "label": [
+            "지도와 RP",
+            "Map and RP"
+          ],
+          "body": [
+            "지도 정보는 사용자가 반영 방식을 선택했을 때만 이후 RP에 전달됩니다.",
+            "Map information enters subsequent RP only when you choose to apply it."
+          ]
+        }
+      ]
+    },
+    {
+      "key": "apply",
+      "nav": [
+        "반영과 수첩",
+        "Apply or keep"
+      ],
+      "heading": [
+        "읽은 정보 중 필요한 것만 반영하기",
+        "Apply only the information you want"
+      ],
+      "lead": [
+        "RP 반영과 수첩 수집은 서로 다른 작업입니다. 직접 반영한 내용은 다음 답변의 확장 프롬프트로 전달됩니다.",
+        "Applying to RP and saving to the notebook are different. Applied information goes to the next reply's extension prompt."
+      ],
+      "steps": [
+        {
+          "icon": "wand-magic-sparkles",
+          "label": [
+            "배경 반영",
+            "Apply as background"
+          ],
+          "body": [
+            "이후 RP의 배경 정보로 전달합니다.",
+            "Send the information as background."
+          ]
+        },
+        {
+          "icon": "user",
+          "label": [
+            "캐릭터에게 반영",
+            "Apply to character"
+          ],
+          "body": [
+            "캐릭터가 먼저 알아차리도록 전달합니다.",
+            "Let the character notice first."
+          ]
+        },
+        {
+          "icon": "user",
+          "label": [
+            "유저에게 반영",
+            "Apply to user"
+          ],
+          "body": [
+            "유저가 먼저 알아차릴 수 있도록 전달합니다.",
+            "Let the user notice first."
+          ]
+        },
+        {
+          "icon": "book",
+          "label": [
+            "수첩에만 수집",
+            "Notebook only"
+          ],
+          "body": [
+            "보관만 하고 RP에는 넣지 않습니다. 장소와 연결 퀘스트를 함께 수집할 수도 있습니다.",
+            "Keep a record without injecting it. You can also save linked quests with a place."
+          ]
+        },
+        {
+          "icon": "ban",
+          "label": [
+            "반영 해제",
+            "Remove application"
+          ],
+          "body": [
+            "RP 반영 설정만 풀고 지도 원본은 남깁니다.",
+            "Remove RP application while retaining the original map item."
+          ]
+        }
+      ],
+      "demo": {
+        "type": "choices",
+        "title": [
+          "반영 방식 체험",
+          "Try application modes"
+        ],
+        "options": [
+          {
+            "label": [
+              "배경",
+              "Background"
+            ],
+            "body": [
+              "다음 RP의 배경 정보로 전달됩니다.",
+              "Sent as background in the next RP."
+            ],
+            "icon": "wand-magic-sparkles"
+          },
+          {
+            "label": [
+              "캐릭터",
+              "Character"
+            ],
+            "body": [
+              "캐릭터가 먼저 정보를 알아차립니다.",
+              "The character notices first."
+            ],
+            "icon": "user"
+          },
+          {
+            "label": [
+              "유저",
+              "User"
+            ],
+            "body": [
+              "유저가 먼저 알아차릴 수 있도록 전달합니다.",
+              "The user can notice first."
+            ],
+            "icon": "user"
+          },
+          {
+            "label": [
+              "수첩",
+              "Notebook"
+            ],
+            "body": [
+              "기록만 저장합니다. RP 주입은 없습니다.",
+              "Save the record only; no RP injection."
+            ],
+            "icon": "book"
+          }
+        ]
+      }
+    },
+    {
+      "key": "explore",
+      "nav": [
+        "탐색과 추적",
+        "Explore"
+      ],
+      "heading": [
+        "더 찾거나 이전 지도 복구하기",
+        "Discover more or restore a map"
+      ],
+      "lead": [
+        "이미 저장한 정보를 읽는 것과 새로운 정보를 생성하는 것은 다릅니다.",
+        "Reading saved information and generating new information are different."
+      ],
+      "steps": [
+        {
+          "icon": "magnifying-glass",
+          "label": [
+            "검색과 탐색",
+            "Search and explore"
+          ],
+          "body": [
+            "검색은 필요한 인물이나 장소를 찾는 기능입니다. 주변 탐색은 현재 지도에 없는 새로운 대상을 별도 요청으로 찾습니다.",
+            "Search for a person or place. Explore surroundings makes a separate request for new discoveries."
+          ]
+        },
+        {
+          "icon": "rotate",
+          "label": [
+            "전체 지도 갱신",
+            "Refresh all"
+          ],
+          "body": [
+            "현재 장면을 이어 갱신하거나 새 지도를 생성합니다. 선택된 장소 갱신과 구분하세요.",
+            "Continue refreshing the scene or generate a new map. This differs from refreshing a single place."
+          ]
+        },
+        {
+          "icon": "arrow-rotate-left",
+          "label": [
+            "직전 지도 복구",
+            "Restore previous map"
+          ],
+          "body": [
+            "지원되는 경우 직전 지도 상태를 복구합니다. 수첩 관리와 별도입니다.",
+            "Restore the previous map when available. This is separate from notebook management."
+          ]
+        },
+        {
+          "icon": "location-dot",
+          "label": [
+            "인물 추적과 수첩",
+            "Tracking and notebook"
+          ],
+          "body": [
+            "저장한 정보와 추적 목록을 관리하고 필요할 때 지도에서 확인합니다.",
+            "Manage saved discoveries and tracked people, then inspect them on the map."
+          ]
+        }
+      ]
     }
-    const manual = document.createElement('a');
-    manual.href = 'https://ambasas2.github.io/' + (ko ? 'ko' : 'en') + '/map.html';
-    manual.target = '_blank';
-    manual.rel = 'noopener noreferrer';
-    manual.textContent = ko ? '사용 설명서' : 'User guide';
-    panel.append(manual);
+  ]
+}, ko, topic, 'map');
     return new Popup(panel, POPUP_TYPE.TEXT, '', {
-        leftAlign: true, allowVerticalScrolling: true, okButton: ko ? '닫기' : 'Close',
+        leftAlign:true, allowVerticalScrolling:true, okButton:ko?'닫기':'Close',
     }).show();
 }
+
+function buildAmbasaGuide(doc, guide, ko, topic, slug, options = {}) {
+    const lang = ko ? 0 : 1, tr = pair => pair[lang], pages = guide.pages;
+    const start = guide.starts?.[topic] || topic;
+    let active = Math.max(0, pages.findIndex(p => p.key === start));
+    const panel = doc.createElement("section");
+    panel.dataset.quickGuide = slug;
+    panel.className = "ambasa-guide";
+    const add = (parent, tag, cls, text) => {
+        const el = doc.createElement(tag);
+        if (cls) el.className = cls;
+        if (text != null) el.textContent = text;
+        if (parent) parent.append(el);
+        return el;
+    };
+    const btn = (parent, label, cls, action) => {
+        const b = add(parent, "button", cls, label); b.type = "button"; b.addEventListener("click", action); return b;
+    };
+    const icons = {"wand-magic-sparkles":"\ue2ca","book-open":"\uf518","book":"\uf02d","brain":"\uf5dc","sliders":"\uf1de","circle-info":"\uf05a","magnifying-glass":"\uf002","link":"\uf0c1","circle":"\uf111","ban":"\uf05e","code-merge":"\uf387","scissors":"\uf0c4","compress":"\uf066","pen":"\uf304","floppy-disk":"\uf0c7","arrow-rotate-left":"\uf2ea","clock":"\uf017","file-lines":"\uf15c","users":"\uf0c0","user":"\uf007","user-plus":"\uf234","globe":"\uf0ac","language":"\uf1ab","calendar-days":"\uf073","comment":"\uf075","comments":"\uf086","shuffle":"\uf074","map-location-dot":"\uf5a0","location-dot":"\uf3c5","rotate":"\uf2f1","list":"\uf03a","tag":"\uf02b","thumbtack":"\uf08d","gear":"\uf013","display":"\ue163","shield-halved":"\uf3ed","bars":"\uf0c9","calculator":"\uf1ec","chart-simple":"\ue473","scale-balanced":"\uf24e","plug":"\uf1e6","code-branch":"\uf126","gift":"\uf06b","eye":"\uf06e","font":"\uf031","sort":"\uf0dc","external-link":"\uf35d","chevron-left":"\uf053","chevron-right":"\uf054"};
+    const icon = (parent, name, color) => {
+        if (!name) return;
+        const i = add(parent, options.web ? "span" : "i", options.web ? "ag-glyph" : "fa-solid fa-" + name);
+        if (options.web) i.textContent = icons[name] || "\uf05a";
+        i.setAttribute("aria-hidden", "true"); if (color) i.style.color = color;
+        return i;
+    };
+    const style = add(panel, "style");
+    style.textContent = (options.web ? "@font-face{font-family:AmbasaGuideGlyphs;src:url('../assets/iriver-native/webfonts/fa-solid-900.woff2') format('woff2');font-weight:900}.ambasa-guide .ag-glyph{font-family:AmbasaGuideGlyphs;font-weight:900;font-style:normal}" : "") +
+        `.ambasa-guide{width:100%;max-width:36rem;box-sizing:border-box;margin:0 auto;text-align:start;line-height:1.5;overflow-wrap:anywhere;--ag-line:color-mix(in srgb,currentColor 20%,transparent);--ag-soft:color-mix(in srgb,currentColor 6%,transparent)}
+        .ambasa-guide *{box-sizing:border-box}
+        .ambasa-guide :is(h3,h4,p){margin:0}
+        .ambasa-guide .ag-title{font-size:1.13em;font-weight:650;text-align:start;margin:0 0 .6em}
+        .ambasa-guide .ag-nav{display:flex;flex-wrap:wrap;gap:3px 5px;border-bottom:1px solid var(--ag-line);padding-bottom:7px;margin-bottom:12px}
+        .ambasa-guide .ag-button{appearance:none;font:inherit;color:inherit;background:transparent;border:1px solid transparent;box-shadow:none;border-radius:5px;padding:4px 8px;min-height:30px;min-width:30px;max-width:100%;cursor:pointer;text-align:center}
+        .ambasa-guide .ag-nav .ag-button,.ambasa-guide .ag-demo-choices .ag-button{font-size:.88em;line-height:1.3;white-space:normal}
+        .ambasa-guide .ag-button:is(:hover,:focus-visible){background:var(--ag-soft);border-color:var(--ag-line)}
+        .ambasa-guide .ag-button[aria-pressed=true]{background:var(--ag-soft);border-color:var(--ag-line);font-weight:650}
+        .ambasa-guide .ag-button:disabled{opacity:.35;cursor:default}
+        .ambasa-guide .ag-body{display:grid;gap:10px;min-width:0}
+        .ambasa-guide .ag-body h4{font-size:1.06em;line-height:1.35;font-weight:650}
+        .ambasa-guide .ag-lead{opacity:.87;font-size:.94em}
+        .ambasa-guide .ag-steps{display:grid;gap:0;min-width:0}
+        .ambasa-guide .ag-step{display:grid;grid-template-columns:27px minmax(0,1fr);align-items:start;gap:8px;padding:9px 0;border-top:1px solid var(--ag-line)}
+        .ambasa-guide .ag-step:first-child{border-top:0}
+        .ambasa-guide .ag-step-icon{display:grid;place-items:center;border-radius:5px;background:var(--ag-soft);height:27px}
+        .ambasa-guide .ag-step strong{display:block;font-weight:650;font-size:.95em;margin:0 0 2px}
+        .ambasa-guide .ag-step p{font-size:.92em;line-height:1.48}
+        .ambasa-guide .ag-demo{border:1px solid var(--ag-line);padding:10px;border-radius:7px;display:grid;gap:8px;min-width:0}
+        .ambasa-guide .ag-demo strong{font-size:.93em}
+        .ambasa-guide .ag-demo-choices{display:flex;flex-wrap:wrap;gap:4px}
+        .ambasa-guide .ag-demo-choices i,.ambasa-guide .ag-demo-choices .ag-glyph{margin-inline-end:5px}
+        .ambasa-guide .ag-example{white-space:pre-line;background:var(--ag-soft);padding:8px;border-radius:5px;font-size:.92em;line-height:1.5;min-width:0}
+        .ambasa-guide .ag-demo-note{font-size:.79em;opacity:.68}
+        .ambasa-guide .ag-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:12px;border-top:1px solid var(--ag-line);padding-top:9px}
+        .ambasa-guide .ag-manual{display:inline-flex;align-items:center;gap:5px;color:inherit;font-size:.87em;text-decoration:underline;text-underline-offset:2px}
+        .ambasa-guide .ag-controls{display:flex;align-items:center;gap:4px;margin-inline-start:auto;flex-shrink:0}
+        .ambasa-guide .ag-count{font-size:.82em;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:center;opacity:.8}
+        .ambasa-guide .ag-budget-bar{height:12px;border-radius:4px;display:flex;overflow:hidden;background:var(--ag-soft)}
+        .ambasa-guide .ag-budget-bar>span:first-child{background:#5995ed}
+        .ambasa-guide .ag-budget-bar>span:last-child{flex:1;background:#36a269}
+        .ambasa-guide input[type=range]{width:100%;max-width:100%;margin:0}
+        .ambasa-guide .ag-budget-caption{font-variant-numeric:tabular-nums;font-size:.88em;white-space:pre-line}
+        @media(max-width:360px){.ambasa-guide .ag-button{padding:4px 6px}.ambasa-guide .ag-step{grid-template-columns:24px minmax(0,1fr);gap:6px}.ambasa-guide .ag-step-icon{height:24px}}`;
+    add(panel,"h3","ag-title",tr(guide.title));
+    const nav = add(panel,"nav","ag-nav"); nav.setAttribute("aria-label",ko?"사용 안내 목차":"Guide contents");
+    const body = add(panel,"div","ag-body");
+    const footer = add(panel,"div","ag-footer");
+    const manual = add(footer,"a","ag-manual");
+    manual.href = "https://ambasas2.github.io/"+(ko?"ko":"en")+"/"+slug+".html";
+    manual.target="_blank"; manual.rel="noopener noreferrer"; icon(manual,"external-link");
+    manual.append(doc.createTextNode(ko?"사용설명서 바로가기":"Open user guide"));
+    const controls = add(footer,"div","ag-controls");
+    const previous = btn(controls,"","ag-button",()=>show(active-1)); icon(previous,"chevron-left"); previous.setAttribute("aria-label",ko?"이전 페이지":"Previous page");
+    const count = add(controls,"span","ag-count"); count.setAttribute("role","status");
+    const next = btn(controls,"","ag-button",()=>show(active+1)); icon(next,"chevron-right"); next.setAttribute("aria-label",ko?"다음 페이지":"Next page");
+    const tabs = pages.map((p,i)=>{const b=btn(nav,tr(p.nav),"ag-button",()=>show(i)); b.dataset.guidePage=p.key; return b;});
+    function renderDemo(parent,demo) {
+        const sample=add(parent,"section","ag-demo"); add(sample,"strong","",tr(demo.title));
+        if(demo.type==="choices"){
+            const group=add(sample,"div","ag-demo-choices"); group.setAttribute("role","group"); group.setAttribute("aria-label",tr(demo.title));
+            const example=add(sample,"div","ag-example"); example.setAttribute("aria-live","polite");
+            const buttons=demo.options.map((o,i)=>{const b=btn(group,"","ag-button",()=>select(i)); b.dataset.guideDemoChoice=String(i); icon(b,o.icon,o.color); b.append(doc.createTextNode(tr(o.label))); return b;});
+            function select(i){buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));example.textContent=tr(demo.options[i].body);}
+            select(0);
+        } else if(demo.type==="budget"){
+            add(sample,"p","ag-lead",tr(demo.lead));
+            const range=add(sample,"input"); range.type="range";range.min="2000";range.max="6000";range.step="500";range.value="3000";range.setAttribute("aria-label",ko?"책별 예산 예시":"Example book cap");
+            const bar=add(sample,"div","ag-budget-bar"); bar.setAttribute("aria-hidden","true"); const used=add(bar,"span"); add(bar,"span");
+            const caption=add(sample,"p","ag-budget-caption"); caption.setAttribute("aria-live","polite");
+            const render=()=>{const n=Number(range.value);used.style.width=(2000/n*100)+"%";caption.textContent=ko?`최대 ${n.toLocaleString("ko-KR")}토큰\n상시 2,000 / 추가 가능 ${(n-2000).toLocaleString("ko-KR")}`:`Cap ${n.toLocaleString("en-US")} tokens\nAlways on 2,000 / Remaining ${(n-2000).toLocaleString("en-US")}`;};
+            range.addEventListener("input",render);render();
+        }
+        add(sample,"small","ag-demo-note",ko?"연습용 예시입니다. 실제 설정이나 데이터는 바뀌지 않습니다.":"Practice example. No actual settings or data are changed.");
+    }
+    function show(index){
+        if(index<0||index>=pages.length)return;
+        active=index;const p=pages[index];panel.dataset.guideActive=p.key;
+        tabs.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
+        body.replaceChildren();add(body,"h4","",tr(p.heading));add(body,"p","ag-lead",tr(p.lead));
+        const steps=add(body,"div","ag-steps");
+        for(const step of p.steps){
+            const item=add(steps,"div","ag-step");icon(add(item,"span","ag-step-icon"),step.icon,step.color);
+            const text=add(item,"div");add(text,"strong","",tr(step.label));add(text,"p","",tr(step.body));
+        }
+        if(p.demo)renderDemo(body,p.demo);
+        previous.disabled=index===0;next.disabled=index===pages.length-1;count.textContent=(index+1)+" / "+pages.length;
+    }
+    show(active);
+    return panel;
+}
+
