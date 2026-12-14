@@ -7252,6 +7252,7 @@ function renderMapView() {
                 <div class="mma-top-right">
                     <button class="mma-managed-button mma-close-button" data-action="close" aria-label="${isBonbonTheme() ? '게임 상자 닫기' : '닫기'}" title="${isBonbonTheme() ? '게임 상자 닫기' : '닫기'}">${escapeHtml(theme.closeText)}</button>
                     <nav class="mma-toolbar-actions" aria-label="지도 버튼">
+                    <button type="button" id="mma-map-guide" class=""><i class="fa-solid fa-circle-question" aria-hidden="true"></i></button>
                         <button aria-label="${isModernTheme() ? '현재 작전 구역 위치 신호 다시 스캔' : '현재 지도를 이어서 갱신'}" title="${isModernTheme() ? '현재 작전 구역 위치 신호 다시 스캔' : '현재 지도를 이어서 갱신'}" data-action="refresh-all">${mapControlIcon('arrows-rotate', '↻')}</button>
                         <button aria-label="새 지도로 처음부터 다시 생성 (수첩은 유지)" title="새 지도로 처음부터 다시 생성 (수첩은 유지)" data-action="refresh-fresh">${mapControlIcon('file-circle-plus', '+')}</button>
                         <button aria-label="${isModernTheme() ? '직전 위치 신호 기록 복원' : '이전 지도 불러오기'}" title="${isModernTheme() ? '직전 위치 신호 기록 복원' : '이전 지도 불러오기'}" data-action="restore-previous-map" ${hasPreviousMapSnapshot(memory) ? '' : 'disabled'}>${mapControlIcon('reply', '↩')}</button>
@@ -7279,6 +7280,11 @@ function renderMapView() {
     `;
     content.querySelector('[data-action="close"]')?.addEventListener('click', () => closeMap('close-button'));
     content.querySelector('[data-action="refresh-all"]')?.addEventListener('click', () => generateMap(true));
+    const guideButton = content.querySelector('#mma-map-guide');
+    if (guideButton) {
+        guideButton.setAttribute('aria-label', guideButton.title = /^ko/i.test(getCurrentLocale()) ? '빠른 안내' : 'Quick guide');
+        guideButton.onclick = () => openQuickGuide();
+    }
     content.querySelector('[data-action="refresh-fresh"]')?.addEventListener('click', async () => {
         const accepted = await askMapConfirmation(mapUiFormat('fresh'));
         if (accepted) generateMap(true, { freshStart: true });
@@ -9209,12 +9215,18 @@ function setupExtensionButtonInSettings() {
                     <button id="mma-reset-character-notebook" type="button" class="menu_button">${mapControlIcon('broom')} 공용 지도 데이터 정리</button>
                     <p class="mma-settings-note">선택한 캐릭터의 공용 수첩 데이터만 정리합니다. 채팅별 지도는 유지됩니다.</p>
                 </div>
+                <button type="button" id="mma-settings-guide" class="menu_button menu_button_icon"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></button>
                 <div id="mma-settings-debug-panel" class="mma-settings-field"></div>
             </div>
             </div>
         </div>
     `;
     settingsContainer.appendChild(block);
+    const guideButton = block.querySelector('#mma-settings-guide');
+    if (guideButton) {
+        guideButton.setAttribute('aria-label', guideButton.title = /^ko/i.test(getCurrentLocale()) ? '빠른 안내' : 'Quick guide');
+        guideButton.onclick = () => openQuickGuide();
+    }
 
     block.querySelector('#mma-theme-setting')?.addEventListener('change', (event) => {
         setTheme(event.target.value, false);
@@ -9477,4 +9489,32 @@ export function onDisable() {
     document.getElementById('mma-extension-menu-button')?.remove();
     document.getElementById('mma-settings-block')?.remove();
     document.body?.classList.remove('mma-control-font-ready');
+}
+
+function openQuickGuide() {
+    const ko = /^ko/i.test(getCurrentLocale());
+    const [heading, ...lines] = [
+        ko ? "지도와 수첩" : "Map and notebook",
+        ko ? "연결 프로필을 고르고 확장 메뉴에서 지도를 여세요. 같은 장소에서 이야기가 이어지면 갱신하고, 배경이 달라졌다면 새 지도를 만드세요." : "Choose a profile and open Map from Extensions. Refresh to continue at the same location, or create a new map when the setting changes.",
+        ko ? "새 지도를 만들어도 수첩은 남습니다. 지도에서 살펴본 정보 중 RP에 쓸 내용만 직접 적용하세요." : "Creating a new map keeps your notebook. Apply only the discoveries you want to bring into the RP.",
+    ];
+    const panel = document.createElement('section');
+    panel.dataset.quickGuide = 'map';
+    const title = document.createElement('h3');
+    title.textContent = heading;
+    panel.append(title);
+    for (const line of lines) {
+        const paragraph = document.createElement('p');
+        paragraph.textContent = line;
+        panel.append(paragraph);
+    }
+    const manual = document.createElement('a');
+    manual.href = 'https://ambasas2.github.io/' + (ko ? 'ko' : 'en') + '/map.html';
+    manual.target = '_blank';
+    manual.rel = 'noopener noreferrer';
+    manual.textContent = ko ? '사용 설명서' : 'User guide';
+    panel.append(manual);
+    return new Popup(panel, POPUP_TYPE.TEXT, '', {
+        leftAlign: true, allowVerticalScrolling: true, okButton: ko ? '닫기' : 'Close',
+    }).show();
 }

@@ -8,6 +8,8 @@
 
 ## English
 
+Select the question mark in extension settings or on the map toolbar for help with the map and notebook.
+
 Explore nearby locations, people, events and quests based on the current RP scene. Search, track characters and collect information in a notebook.
 
 **Install:** SillyTavern → Extensions → Install extension
@@ -23,6 +25,8 @@ In extension settings, choose a connection profile, map theme and output mode. O
 <a name="korean"></a>
 
 ## 한국어
+
+확장 설정이나 지도 도구 모음에서 물음표를 누르면 지도와 수첩 사용법을 볼 수 있습니다.
 
 현재 RP 장면을 바탕으로 주변 장소, 인물, 사건과 퀘스트를 확인하는 지도 확장입니다. 검색, 인물 추적, 수첩 수집을 지원합니다.
 
