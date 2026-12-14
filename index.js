@@ -26,7 +26,7 @@ const FOOTSTEP_LIMIT = 10;
 const FOOTSTEP_TARGET_MIN = 6;
 const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
-const EXTENSION_VERSION = '3.2.33';
+const EXTENSION_VERSION = '3.2.34';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -9225,9 +9225,16 @@ function setupExtensionButtonInSettings() {
     const guideButton = block.querySelector('#mma-settings-guide');
     if (guideButton) {
         guideButton.setAttribute('aria-label', guideButton.title = /^ko/i.test(getCurrentLocale()) ? '사용 안내' : 'User guide');
-        const header = block.querySelector('.inline-drawer-header');
-        const chevron = header?.querySelector('.inline-drawer-icon');
-        if (chevron) header.insertBefore(guideButton, chevron);
+        const heading = block.querySelector('.mma-settings-profile-field > .mma-settings-label');
+        if (heading) {
+            const row = document.createElement('div');
+            row.className = 'mma-settings-guide-header';
+            row.style.cssText = 'display:flex;align-items:center;gap:4px;min-width:0;';
+            heading.before(row);
+            row.append(heading, guideButton);
+        } else {
+            block.querySelector('.mma-settings-inner')?.prepend(guideButton);
+        }
         guideButton.style.cssText = 'flex:0 0 auto;margin-inline-start:auto;margin-block:0;padding:0;min-width:1.8em;width:1.8em;height:1.8em;border:0;background:transparent;box-shadow:none;';
         guideButton.onclick = event => { event.preventDefault(); event.stopPropagation(); return openQuickGuide('settings'); };
     }
