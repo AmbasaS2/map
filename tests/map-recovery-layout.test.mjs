@@ -148,12 +148,11 @@ window.productionLayoutAudit = async (nextTheme, scale, dense) => {
     if(summaryRect.top<regionRect.bottom-1)issues.push('summary above region');
     if(toolbarRect.top<summaryRect.bottom-1)issues.push('toolbar above or overlapping summary');
     if(toolbarRect.bottom>canvas.top+1)issues.push('toolbar overlaps board');
-    if(getComputedStyle(toolbar).justifyContent!=='flex-end')issues.push('toolbar not right-aligned');
-
+    // Measure the visible edge on desktop and mobile; flex-end has multiple CSSOM spellings.
     const toolbarButtons=[...toolbar.querySelectorAll('button')].filter(visible);
-    if(innerWidth<=700) {
-        if(getComputedStyle(toolbar).justifyContent!=='flex-end')issues.push('toolbar not right-aligned');
-        if(toolbarButtons.length && Math.abs(toolbarButtons.at(-1).getBoundingClientRect().right-toolbarRect.right)>2)issues.push('toolbar right edge misaligned');
+    if(!toolbarButtons.length)issues.push('missing toolbar controls');
+    else if(Math.abs(toolbarButtons.at(-1).getBoundingClientRect().right-toolbarRect.right)>2)issues.push('toolbar right edge misaligned');
+    if(innerWidth<=700 && toolbarButtons.length) {
         // Also check the optional route-control slot without changing map state.
         const extra=toolbarButtons[0].cloneNode(true);extra.dataset.action='test-route-slot';
         toolbar.insertBefore(extra,toolbarButtons[3]);

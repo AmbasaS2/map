@@ -19,4 +19,6 @@ jobs:
           node --check index.js
           export MAP_TEST_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -x "$MAP_TEST_CHROME"
+          npm install --prefix "$RUNNER_TEMP/map-layout" --ignore-scripts --no-package-lock --no-save playwright-core@1.57.0
+          export MAP_TEST_PLAYWRIGHT="$RUNNER_TEMP/map-layout/node_modules/playwright-core"
           node --test tests/*.test.mjs
