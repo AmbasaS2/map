@@ -26,7 +26,7 @@ const FOOTSTEP_LIMIT = 10;
 const FOOTSTEP_TARGET_MIN = 6;
 const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
-const EXTENSION_VERSION = '3.2.32';
+const EXTENSION_VERSION = '3.2.33';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -9917,6 +9917,8 @@ function buildAmbasaGuide(doc, guide, ko, topic, slug, options = {}) {
         }
         if(p.demo)renderDemo(body,p.demo);
         previous.disabled=index===0;next.disabled=index===pages.length-1;count.textContent=(index+1)+" / "+pages.length;
+        const scroller = panel.closest(".popup-content, .lm-popup-body, dialog");
+        if (scroller) scroller.scrollTop = 0;
     }
     show(active);
     return panel;
