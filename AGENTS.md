@@ -18,5 +18,5 @@
 ## Data ownership
 
 - Use an independent namespace for extension settings, chat metadata, browser storage, files, commands, events and UI. Respect the host's shared interfaces and other extensions' ownership of their data.
-- Copy legacy data only when the destination is absent. Verify the saved copy by reading it back before treating migration as complete. Keep the original intact and never remove user data on uninstall.
+- Copy legacy data only when the destination is absent. Verify the saved copy by reading it back before treating migration as complete. Preserve legacy data except verified identical duplicates in extension_settings. For a shared upstream identifier, cleanup also requires a complete installed-extension inventory confirming upstream is absent. Never remove other user data or remove user data on uninstall.
 - Test installation, migration, updates and coexistence with the upstream extension when applicable. Keep credits, licensing and the provenance of modified code intact.

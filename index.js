@@ -19,6 +19,123 @@ import { readNotebookIndex, writeNotebookIndex, readNotebookSnapshot, writeNoteb
  */
 
 const MODULE_NAME = 'rp_map';
+// Settings-only cleanup. A single coordinator coalesces checks and saves across
+// extensions; no request or listener is needed once the legacy key is gone.
+function registerDuplicateSettingsCleanup(host, legacyKey, currentKey, upstream = null) {
+    const ctx = host?.getContext?.();
+    const store = ctx?.extensionSettings;
+    const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+    const same = (a, b) => {
+        if (a === b) return true;
+        if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+        if (Array.isArray(a) && a.length !== b.length) return false;
+        const keys = Object.keys(a);
+        return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && same(a[key], b[key]));
+    };
+    if (!store || !Object.hasOwn(store, legacyKey) || !record(store[legacyKey])) return;
+    const existing = Object.hasOwn(store, currentKey);
+    if (existing && (!record(store[currentKey]) || !same(store[legacyKey], store[currentKey]))) return;
+
+    const event = existing ? ctx.eventTypes?.SETTINGS_LOADED : ctx.eventTypes?.SETTINGS_UPDATED;
+    if (!event || !ctx.eventSource?.once || !ctx.getRequestHeaders || !ctx.saveSettingsDebounced) return;
+
+    const symbol = Symbol.for('AmbasaS2.duplicateSettingsCleanup.v1');
+    const state = globalThis[symbol] ??= { store, queues: new Map(), tail: Promise.resolve() };
+    if (state.store !== store) return;
+    const pair = { legacyKey, currentKey, upstream, host };
+    if (state.queues.has(event)) {
+        state.queues.get(event).push(pair);
+        return;
+    }
+    const queue = [pair];
+    state.queues.set(event, queue);
+
+    const isDuplicate = (data, item) => record(data) &&
+        Object.hasOwn(data, item.legacyKey) && Object.hasOwn(data, item.currentKey) &&
+        record(data[item.legacyKey]) && record(data[item.currentKey]) &&
+        same(data[item.legacyKey], data[item.currentKey]);
+
+    // Include disabled and global extensions. A missing/mismatched inventory
+    // or unreadable manifest cannot establish that upstream is uninstalled.
+    const inventory = async host => {
+        if (typeof host.getExtensionManifest !== 'function' || !Array.isArray(host.extensionNames)) return null;
+        const response = await fetch('/api/extensions/discover', { cache: 'no-store' });
+        if (!response.ok) return null;
+        const found = await response.json();
+        if (!Array.isArray(found) || !found.length ||
+            found.some(entry => !entry || typeof entry.name !== 'string' || !['system', 'local', 'global'].includes(entry.type))) return null;
+        const names = new Set(found.map(entry => entry.name));
+        if (names.size !== found.length || names.size !== host.extensionNames.length ||
+            !host.extensionNames.every(name => names.has(name))) return null;
+        const entries = found.map(entry => ({ name: entry.name, manifest: host.getExtensionManifest(entry.name) }));
+        return entries.every(entry => record(entry.manifest) && typeof entry.manifest.display_name === 'string' && entry.manifest.display_name.trim()) ? entries : null;
+    };
+    const normalize = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    const repoId = homepage => {
+        try {
+            const url = new URL(homepage);
+            if (url.hostname.toLowerCase() !== 'github.com') return '';
+            return url.pathname.split('/').filter(Boolean).slice(0, 2).join('/').replace(/\.git$/i, '').toLowerCase();
+        } catch { return ''; }
+    };
+    const upstreamAbsent = (entries, spec) => {
+        if (!entries) return false;
+        const aliases = spec.aliases.map(normalize);
+        const matches = value => aliases.some(alias => {
+            const text = normalize(value);
+            return text === alias || (alias.length >= 6 && text.includes(alias));
+        });
+        let own = 0;
+        for (const { name, manifest } of entries) {
+            const repo = repoId(manifest.homePage);
+            const folder = name.split('/').pop();
+            if (repo === spec.ownRepo) {
+                // An installation using an old upstream folder name is not
+                // sufficient evidence of separation from the original.
+                if (matches(folder) && normalize(folder) !== normalize(spec.ownRepo.split('/').pop())) return false;
+                own++;
+                continue;
+            }
+            if (matches(folder) || matches(manifest.display_name) || matches(repo.split('/').pop()) ||
+                (spec.upstreamAuthor && normalize(manifest.author).includes(normalize(spec.upstreamAuthor)))) return false;
+        }
+        return own === 1;
+    };
+
+    const run = async () => {
+        const candidates = queue.filter(item => isDuplicate(store, item));
+        if (!candidates.length) return;
+        let entries = null;
+        const shared = candidates.find(item => item.upstream);
+        if (shared) {
+            try { entries = await inventory(shared.host); } catch { /* preserve shared keys */ }
+        }
+        const eligible = candidates.filter(item => !item.upstream || upstreamAbsent(entries, item.upstream));
+        if (!eligible.length) return;
+        const response = await fetch('/api/settings/get', {
+            method: 'POST', headers: ctx.getRequestHeaders(), body: '{}', cache: 'no-store',
+        });
+        if (!response.ok) return;
+        const saved = JSON.parse((await response.json()).settings)?.extension_settings;
+        let changed = false;
+        // Recheck both live and persisted values after all asynchronous work.
+        for (const item of eligible) {
+            if (!isDuplicate(saved, item) || !isDuplicate(store, item) ||
+                !same(saved[item.legacyKey], store[item.legacyKey]) ||
+                !same(saved[item.currentKey], store[item.currentKey])) continue;
+            delete store[item.legacyKey];
+            changed = true;
+        }
+        if (changed) ctx.saveSettingsDebounced();
+    };
+    ctx.eventSource.once(event, () => {
+        // Do not delay the host's startup/save events or retry repeatedly.
+        state.tail = state.tail.then(run).catch(() => { /* keep unverified settings */ });
+    });
+}
+const cleanupExtensionHost = globalThis.SillyTavern;
+if (typeof cleanupExtensionHost !== "undefined") registerDuplicateSettingsCleanup(cleanupExtensionHost, "marauders_map", "rp_map");
+
 // Preserve legacy settings for rollback. The host loads extensions before it enables saves.
 function migrateSettingsNamespace() {
     const ctx = globalThis.SillyTavern?.getContext?.();
@@ -54,7 +171,7 @@ const FOOTSTEP_LIMIT = 10;
 const FOOTSTEP_TARGET_MIN = 6;
 const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
-const EXTENSION_VERSION = '3.2.35';
+const EXTENSION_VERSION = '3.2.36';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;

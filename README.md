@@ -44,3 +44,5 @@ https://github.com/AmbasaS2/map
 
 Copyright © 2026 AmbasaS2  
 GNU Affero General Public License v3.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)).
+
+**Settings migration:** Remove only legacy extension settings whose live and saved copies match exactly; leave differing or unverified values intact.
