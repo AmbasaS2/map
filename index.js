@@ -171,7 +171,7 @@ const FOOTSTEP_LIMIT = 10;
 const FOOTSTEP_TARGET_MIN = 6;
 const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
-const EXTENSION_VERSION = '3.2.36';
+const EXTENSION_VERSION = '3.2.37';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -1806,9 +1806,9 @@ function importMapState(ctx) {
     if (!metadata || Object.hasOwn(metadata, METADATA_KEY)) return;
     const source = metadata.marauders_map_state;
     if (!source || typeof source !== 'object' || Array.isArray(source)) return;
-    const memory = clone(source);
-    metadata[METADATA_KEY] = memory;
-    scheduleSharedNotebookMigrationSave(memory);
+    // Hydrate from the loaded chat; an ordinary chat or map save persists it.
+    // Merely reading the map must not queue a full-chat write.
+    metadata[METADATA_KEY] = clone(source);
 }
 
 function ensureMemory() {
