@@ -1,0 +1,20 @@
+{
+  "display_name": "Map",
+  "loading_order": 50,
+  "requires": [],
+  "optional": [],
+  "dependencies": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "AmbasaS2",
+  "version": "3.2.34",
+  "homePage": "https://github.com/AmbasaS2/map",
+  "auto_update": false,
+  "minimum_client_version": "1.17.0",
+  "name": "🗺️ 지도",
+  "hooks": {
+    "enable": "onEnable",
+    "disable": "onDisable",
+    "activate": "onActivate"
+  }
+}

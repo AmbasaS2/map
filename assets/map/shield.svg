@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+<defs><pattern id="mma-grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="#426778" stroke-width=".6"/></pattern></defs>
+<rect width="100%" height="100%" fill="url(#mma-grid)" opacity=".62"/>
+<svg data-art="radar" x="0%" y="0%" width="100%" height="100%" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid meet" overflow="visible"><g fill="none" stroke="#355b6b" transform="translate(300 300)"><circle r="55"/><circle r="110"/><circle r="170"/><circle r="230" stroke-dasharray="4 7"/><circle r="285"/><path d="M-300 0H300M0-300V300M-300-300L300 300M300-300L-300 300" stroke-dasharray="3 9"/></g><path d="M300 300V15A285 285 0 0 1 547 158Z" fill="#66d6e2" opacity=".07"/></svg>
+<svg data-art="corner" x="2%" y="2%" width="5.3333333%" height="5.3333333%" viewBox="12 12 32 32" preserveAspectRatio="xMidYMid meet" overflow="visible"><path d="M14 42V14H42" stroke="#5e9ca9" fill="none" opacity=".58"/></svg>
+<svg data-art="corner" x="92.666667%" y="2%" width="5.3333333%" height="5.3333333%" viewBox="556 12 32 32" preserveAspectRatio="xMidYMid meet" overflow="visible"><path d="M558 14H586V42" stroke="#5e9ca9" fill="none" opacity=".58"/></svg>
+<svg data-art="corner" x="2%" y="92.666667%" width="5.3333333%" height="5.3333333%" viewBox="12 556 32 32" preserveAspectRatio="xMidYMid meet" overflow="visible"><path d="M14 558V586H42" stroke="#5e9ca9" fill="none" opacity=".58"/></svg>
+<svg data-art="corner" x="92.666667%" y="92.666667%" width="5.3333333%" height="5.3333333%" viewBox="556 556 32 32" preserveAspectRatio="xMidYMid meet" overflow="visible"><path d="M558 586H586V558" stroke="#5e9ca9" fill="none" opacity=".58"/></svg>
+<svg data-art="crosshair" x="47.333333%" y="47.333333%" width="5.3333333%" height="5.3333333%" viewBox="284 284 32 32" preserveAspectRatio="xMidYMid meet" overflow="visible"><g stroke="#5e9ca9" fill="none" opacity=".58"><path d="M285 300H315M300 285V315"/><circle cx="300" cy="300" r="5"/></g></svg>
+<svg data-art="scale" x="90.166667%" y="12%" width="3%" height="11.333333%" viewBox="541 72 18 68" preserveAspectRatio="xMidYMid meet" overflow="visible"><path d="M555 76V136M549 86h6M545 96h10M549 106h6M545 116h10M549 126h6" stroke="#5e9ca9" fill="none" opacity=".58"/></svg>
+</svg>
