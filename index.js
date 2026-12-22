@@ -3,7 +3,7 @@ import { POPUP_RESULT, POPUP_TYPE, Popup } from '../../../popup.js';
 import { getCurrentLocale } from '../../../i18n.js';
 import { saveSettings as saveSillyTavernSettings } from '../../../../script.js';
 import { ENGLISH_UI } from './i18n/en.js';
-import { getMapUiDictionary, formatMapUiTemplate } from './i18n/ui.mjs';
+import { getMapUiDictionary, formatMapUiTemplate, prepareMapUiLocale } from './i18n/ui.mjs';
 import { auditMapFacts, buildSourceFactContract } from './map-fact-audit.mjs';
 import { readNotebookIndex, writeNotebookIndex, readNotebookSnapshot, writeNotebookSnapshot,
     backupLegacyNotebooks, readNotebookBackup, findExistingNotebookKeys } from './map-notebook-storage.mjs';
@@ -54,7 +54,7 @@ const FOOTSTEP_LIMIT = 10;
 const FOOTSTEP_TARGET_MIN = 6;
 const FOOTSTEP_REPAIR_MAX_TOKENS = 1600;
 const LOCATION_ICON_REVIEW_MAX_TOKENS = 600;
-const EXTENSION_VERSION = '3.2.34';
+const EXTENSION_VERSION = '3.2.35';
 const SHARED_NOTEBOOK_KEYS = Object.freeze(['managedItems', 'footstepProfiles', 'trackedPeople', 'recommendations', 'searchResults']);
 const SHARED_NOTEBOOK_MIGRATION_VERSION = 1;
 const DISCOVERY_HISTORY_LIMIT = 30;
@@ -9488,14 +9488,27 @@ function startLifecycleInit() {
     }
 }
 
-export function onActivate() {
+function activateMap() {
     lifecycleEnabled = true;
-    startLifecycleInit();
+    const epoch = lifecycleEpoch;
+    const pending = prepareMapUiLocale(getCurrentLocale());
+    if (!pending) {
+        startLifecycleInit();
+        return;
+    }
+    return pending.catch(error => {
+        console.warn('[Map] Could not load UI locale; using the English fallback.', error);
+    }).then(() => {
+        if (lifecycleEnabled && lifecycleEpoch === epoch) startLifecycleInit();
+    });
+}
+
+export function onActivate() {
+    return activateMap();
 }
 
 export function onEnable() {
-    lifecycleEnabled = true;
-    startLifecycleInit();
+    return activateMap();
 }
 
 export function onDisable() {

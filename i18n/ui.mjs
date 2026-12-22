@@ -1,9 +1,26 @@
 // UI locale selection only. Do not call on saved map data or roleplay content.
-import { UI as JA } from './ja.mjs';
-import { UI as ZH_CN } from './zh-cn.mjs';
-import { UI as ZH_TW } from './zh-tw.mjs';
-import { UI as ES } from './es.mjs';
-const dictionaries = Object.freeze({ ja: JA, 'zh-cn': ZH_CN, 'zh-tw': ZH_TW, es: ES });
+const dictionaries = new Map();
+const pendingDictionaries = new Map();
+const dictionaryLoaders = Object.freeze({
+    ja: () => import('./ja.mjs'),
+    'zh-cn': () => import('./zh-cn.mjs'),
+    'zh-tw': () => import('./zh-tw.mjs'),
+    es: () => import('./es.mjs'),
+});
+
+// The host reloads when the UI language changes. Fetch only the active
+// dictionary before mounting the extension; Korean and English need none.
+export function prepareMapUiLocale(locale) {
+    const key = resolveMapUiLocale(locale);
+    const load = dictionaryLoaders[key];
+    if (!load || dictionaries.has(key)) return null;
+    if (!pendingDictionaries.has(key)) {
+        const task = load().then(({ UI }) => { dictionaries.set(key, UI); })
+            .finally(() => pendingDictionaries.delete(key));
+        pendingDictionaries.set(key, task);
+    }
+    return pendingDictionaries.get(key);
+}
 const templates = Object.freeze({
   "ko": {
     "questCountOne": "퀘스트 {0}개",
@@ -328,7 +345,7 @@ export function resolveMapUiLocale(locale) {
     return 'en';
 }
 export function getMapUiDictionary(locale, english) {
-    return dictionaries[resolveMapUiLocale(locale)] || english;
+    return dictionaries.get(resolveMapUiLocale(locale)) || english;
 }
 export function formatMapUiTemplate(locale, key, ...values) {
     const template = templates[resolveMapUiLocale(locale)]?.[key] ?? templates.en[key];

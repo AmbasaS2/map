@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolveMapUiLocale, getMapUiDictionary, formatMapUiTemplate } from '../i18n/ui.mjs';
+import { resolveMapUiLocale, getMapUiDictionary, formatMapUiTemplate, prepareMapUiLocale } from '../i18n/ui.mjs';
+await Promise.all(['ja-JP', 'zh-CN', 'zh-TW', 'es-MX'].map(prepareMapUiLocale));
 const source = readFileSync(new URL('../i18n/en.js', import.meta.url), 'utf8');
 const en = JSON.parse(source.slice(source.indexOf('{'), source.lastIndexOf('}') + 1).replace(/,\s*}$/, '}'));
 test('all translated dictionaries cover every existing English UI key', () => {
@@ -154,4 +155,19 @@ test('marker tooltip and application buttons localize before DOM insertion (issu
     // Both initial and incremental marker rendering use the same formatter.
     assert.match(between('function refreshMapCanvasMarkers(', 'function renderCanvas('), /getMapLocationMarkerLabel\(location, current, count\)/);
     assert.match(between('function renderCanvas(', 'function renderDiscoveryListPanel('), /getMapLocationMarkerLabel\(loc, Boolean\(currentClass\), locationQuestCount\)/);
+});
+
+test('only the selected optional locale is prepared, aliases share one load, and local fallback is synchronous', async () => {
+    const fresh = await import('../i18n/ui.mjs?lazy-locale');
+    assert.equal(fresh.prepareMapUiLocale('ko-KR'), null);
+    assert.equal(fresh.prepareMapUiLocale('en-US'), null);
+    assert.equal(fresh.prepareMapUiLocale('fr-FR'), null);
+    assert.equal(fresh.getMapUiDictionary('ja-JP', en), en);
+    const first = fresh.prepareMapUiLocale('ja-JP');
+    assert.equal(fresh.prepareMapUiLocale('ja_JP'), first);
+    await first;
+    assert.notEqual(fresh.getMapUiDictionary('ja-JP', en), en);
+    assert.equal(fresh.prepareMapUiLocale('ja-JP'), null);
+    assert.equal(fresh.getMapUiDictionary('zh-CN', en), en);
+    assert.equal(fresh.getMapUiDictionary('es-MX', en), en);
 });
