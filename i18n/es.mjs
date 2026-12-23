@@ -369,4 +369,6 @@ export const UI = Object.freeze({
     "캐릭터가 먼저 눈치챔": "El personaje lo nota primero",
     "유저가 먼저 눈치챔": "El usuario lo nota primero",
     "수첩에 수집": "Guardar en el cuaderno",
+  "자동 복사가 막혔습니다. 로그를 직접 복사해주세요.": "La copia automática se bloqueó. Copia el registro manualmente.",
+  "지도 생성 실패:": "Error al generar el mapa:",
 });

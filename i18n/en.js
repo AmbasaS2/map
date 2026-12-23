@@ -370,4 +370,6 @@ export const ENGLISH_UI = Object.freeze({
     "캐릭터가 먼저 눈치챔": "Character notices first",
     "유저가 먼저 눈치챔": "User notices first",
     "수첩에 수집": "Save to notebook",
+  "자동 복사가 막혔습니다. 로그를 직접 복사해주세요.": "Automatic copying was blocked. Copy the log manually.",
+  "지도 생성 실패:": "Map generation failed:",
 });
