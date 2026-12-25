@@ -1,3 +1,66 @@
+function requestFailure(error) {
+    const info = {};
+    for (let e = error, depth = 0; e && depth < 5; e = e.cause, depth++) {
+        const message = String(e.message ?? e).slice(0, 512);
+        const status = Number(e.status ?? e.statusCode ?? e.response?.status ?? message.match(/(?:HTTP|status|error)\s*:?\s*([45]\d\d)\b/i)?.[1]);
+        if (status >= 400 && status < 600) info.statusCode = status;
+        if (/^(?:API request failed: )?Bad Request$/i.test(message)) info.statusCode ??= 400;
+        const code = e.code ?? e.error?.code ?? e.response?.data?.error?.code;
+        if (code === 'invalid_json') info.isInvalidJson = true;
+        if (code === 'context_length_exceeded') info.isContextLimit = true;
+        if (typeof e.retryable === 'boolean') info.isRetryable = e.retryable;
+        if (e.name === 'AbortError') info.isCancelled = true;
+        if (e.name === 'TimeoutError' || /timed? ?out/i.test(message)) info.isTimeout = true;
+    }
+    return info;
+}
+function wireText(text) {
+    if (typeof text !== 'string') return text;
+    if (typeof text.toWellFormed === 'function') return text.toWellFormed();
+    let start = 0, output = '';
+    for (let i = 0; i < text.length; i++) {
+        const unit = text.charCodeAt(i);
+        if (unit < 0xD800 || unit > 0xDFFF) continue;
+        if (unit <= 0xDBFF && text.charCodeAt(i + 1) >= 0xDC00 && text.charCodeAt(i + 1) <= 0xDFFF) {
+            i++;
+            continue;
+        }
+        output += text.slice(start, i) + '\uFFFD';
+        start = i + 1;
+    }
+    return start ? output + text.slice(start) : text;
+}
+function clipRequest(text, end, start = 0) {
+    const splits = i => text.charCodeAt(i - 1) >= 0xD800 && text.charCodeAt(i - 1) <= 0xDBFF
+        && text.charCodeAt(i) >= 0xDC00 && text.charCodeAt(i) <= 0xDFFF;
+    return text.slice(start + Number(splits(start)), end - Number(splits(end)));
+}
+function wireJson(value, space) {
+    return JSON.stringify(value, (_, item) => wireText(item), space);
+}
+function wireValue(value) {
+    if (!value || typeof value !== 'object') return wireText(value);
+    let out = value;
+    for (const key of Object.keys(value)) {
+        const next = wireValue(value[key]);
+        if (next === value[key]) continue;
+        if (out === value) out = Array.isArray(value) ? value.slice() : { ...value };
+        out[key] = next;
+    }
+    return out;
+}
+function unsupportedOption(error, option) {
+    let supported = false;
+    for (let e = error, depth = 0; e && depth < 5; e = e.cause, depth++) {
+        const message = String(e.message ?? e).slice(0, 512);
+        const status = Number(e.status ?? e.statusCode ?? e.response?.status ?? message.match(/\b([45]\d\d)\b/)?.[1]);
+        if ((status && status !== 400 && status !== 422) || e.name === 'AbortError' || e.retryable === false
+            || /invalid[_ ]json|context[_ ]length|token limit|quota|authenticat|timed? ?out/i.test(String(e.code) + ' ' + message)) return false;
+        if (option.test(message) && /unsupported|not supported|does not support|doesn't support|not available|not implemented|unknown (?:field|parameter)/i.test(message)) supported = true;
+    }
+    return supported;
+}
+
 import { slothDebug, mountSlothDebugPanel, copySlothDebugText, openSlothDebugPopup } from './slothDebug.mjs';
 import { POPUP_RESULT, POPUP_TYPE, Popup } from '../../../popup.js';
 import { getCurrentLocale } from '../../../i18n.js';
@@ -2042,7 +2105,7 @@ function getChatSnapshot(limit = 10) {
 
 function stripLong(text, max) {
     const normalized = String(text || '').replace(/\s+/g, ' ').trim();
-    return normalized.length > max ? `${normalized.slice(0, max)}…` : normalized;
+    return normalized.length > max ? `${clipRequest(normalized, max)}…` : normalized;
 }
 
 function safeId(text, fallback = 'loc') {
@@ -3331,7 +3394,7 @@ ${existingQuests || '(none)'}
 ${buildActiveInjectionSummary() || '(none)'}
 
 [Recent discovery history]
-${JSON.stringify(history, null, 2)}
+${wireJson(history, 2)}
 
 [Character card]
 ${getCharacterSummary() || '(unavailable)'}
@@ -3507,7 +3570,7 @@ Rules:
 - Do not change, summarize, or add any location content.
 
 [Generated map locations]
-${JSON.stringify(context)}
+${wireJson(context)}
 
 Return JSON only.`;
 }
@@ -3584,16 +3647,16 @@ Rules:
 - Write labels and status in the display language used by the current roleplay.
 
 [Returned map scope]
-${JSON.stringify(scope, null, 2)}
+${wireJson(scope, 2)}
 
 [Accepted person signals — do not duplicate]
-${JSON.stringify(accepted, null, 2)}
+${wireJson(accepted, 2)}
 
 [Returned locations]
-${JSON.stringify(locations, null, 2)}
+${wireJson(locations, 2)}
 
 [Returned events and their possible named actors]
-${JSON.stringify(events, null, 2)}
+${wireJson(events, 2)}
 
 [Current user]
 ${getCurrentUserName()}
@@ -3733,7 +3796,7 @@ Writing requirements:
 - Return only schema fields. Internal IDs, status, links, and roleplay reflection text are added locally.
 
 [Location before refresh]
-${JSON.stringify(location, null, 2)}
+${wireJson(location, 2)}
 
 [Current area memory]
 ${summarizeMapMemory(memory)}
@@ -3786,7 +3849,7 @@ Rules:
 - injectionText must be English roleplay context that can be used in the next response.
 
 [Current location]
-${JSON.stringify(location || {}, null, 2)}
+${wireJson(location || {}, 2)}
 
 [Current world and time]
 - Region: ${map?.regionName || '(not supplied)'}
@@ -3958,7 +4021,7 @@ Rules:
 ${summarizeMapMemory(memory)}
 
 [Confirmed map signal for this search]
-${knownMapResult ? JSON.stringify({ name: knownMapResult.name, currentLocation: knownMapResult.currentLocation, currentActivity: knownMapResult.currentActivity, reason: knownMapResult.reason }, null, 2) : '(none; locate from continuity)'}
+${knownMapResult ? wireJson({ name: knownMapResult.name, currentLocation: knownMapResult.currentLocation, currentActivity: knownMapResult.currentActivity, reason: knownMapResult.reason }, 2) : '(none; locate from continuity)'}
 
 [Character card summary]
 ${getCharacterSummary() || '(unavailable)'}
@@ -5721,7 +5784,8 @@ async function getActivatedWorldInfoForProfile(ctx) {
 
 async function generateQuietWithSelectedProfile(quietPrompt, jsonSchema = null, options = {}) {
     const settings = getSettings();
-    const basePrompt = String(quietPrompt || '');
+    const basePrompt = wireText(String(quietPrompt || ''));
+    if (jsonSchema) jsonSchema = wireValue(jsonSchema);
     const prompt = isKoreanMapLocale()
         ? basePrompt
         : basePrompt + '\n\n[Output language]\nUse ' + getMapNarrativeLanguage() + ' for all user-visible prose, headings, descriptions, reviews, statuses, and fallback values. Preserve JSON field names, IDs, proper names, quoted source facts, and the English-only injectionText field. Translate Korean examples or default phrases into the selected output language rather than copying them literally.';
@@ -5741,7 +5805,7 @@ async function generateQuietWithSelectedProfile(quietPrompt, jsonSchema = null, 
         mainQuietRequestActive = true;
         try {
         options.observeMapRequest?.({ route: 'main', quietPrompt: prompt, coverage: 'host-final-unobserved' });
-        pushDebugLog('request.profile', '메인 API로 요청합니다.', { target: 'main', schema: Boolean(jsonSchema), maxTokens });
+        pushDebugLog('request.profile', '메인 API로 요청합니다.', { target: 'main', schema: Boolean(jsonSchema), maxTokens, promptLength: prompt.length });
         try {
             const result = jsonSchema
                 ? await ctx.generateQuietPrompt({
@@ -5761,10 +5825,8 @@ async function generateQuietWithSelectedProfile(quietPrompt, jsonSchema = null, 
             return result;
         } catch (error) {
             if (externalSignal?.aborted || isMapGenerationCancelledError(error)) throw createMapGenerationCancelledError('request was cancelled');
-            if (jsonSchema && allowStructuredFallback) {
-                pushDebugLog('request.main.structured.error', '메인 API 구조화 출력 실패, 일반 JSON 지시문으로 재시도합니다.', {
-                    error: String(error?.message || error),
-                });
+            if (jsonSchema && allowStructuredFallback && unsupportedOption(error, /json[_ -]?schema|response[_ -]?format|structured output/i)) {
+                pushDebugLog('request.main.structured.error', '구조화 출력 미지원', requestFailure(error));
                 options.observeMapRequest?.({ route: 'main', quietPrompt: prompt + getSchemaAwareJsonInstruction(jsonSchema), coverage: 'host-final-unobserved' });
                 const fallback = await ctx.generateQuietPrompt({
                     quietPrompt: `${prompt}${getSchemaAwareJsonInstruction(jsonSchema)}`,
@@ -5775,6 +5837,7 @@ async function generateQuietWithSelectedProfile(quietPrompt, jsonSchema = null, 
                 if (!lifecycleEnabled || externalSignal?.aborted) throw createMapGenerationCancelledError('request was cancelled before fallback response commit');
                 return fallback;
             }
+            pushDebugLog('request.main.failed', '메인 API 요청 실패', requestFailure(error));
             throw error;
         }
         } finally { mainQuietRequestActive = false; }
@@ -5815,6 +5878,7 @@ async function generateQuietWithSelectedProfile(quietPrompt, jsonSchema = null, 
         }
     }
     if (!lifecycleEnabled || externalSignal?.aborted) throw createMapGenerationCancelledError('request was cancelled during lorebook scan');
+    lore = wireText(lore);
     const finalPrompt = [lore, prompt].filter(Boolean).join('\n\n') + getSchemaAwareJsonInstruction(jsonSchema);
     const timeoutMs = 240000;
     const controller = new AbortController();
@@ -5828,8 +5892,8 @@ async function generateQuietWithSelectedProfile(quietPrompt, jsonSchema = null, 
 
     try {
         pushDebugLog('request.profile.cm.try', 'ConnectionManagerRequestService로 확장 전용 프로필 요청을 보냅니다.', {
-            profileId: profile.id,
-            profileName: profile.name,
+            promptLength: finalPrompt.length,
+            loreLength: lore.length,
             maxTokens,
             schema: Boolean(jsonSchema),
             service: 'ConnectionManagerRequestService.sendRequest',
@@ -5874,11 +5938,7 @@ async function generateQuietWithSelectedProfile(quietPrompt, jsonSchema = null, 
             });
             throw new Error(`Connection profile request timed out after ${timeoutMs}ms`);
         }
-        pushDebugLog('request.profile.cm.error', '확장 전용 프로필 요청 실패', {
-            profileId: profile.id,
-            profileName: profile.name,
-            error: String(error?.message || error),
-        });
+        pushDebugLog('request.profile.cm.error', '확장 전용 프로필 요청 실패', requestFailure(error));
         throw error;
     } finally {
         clearTimeout(timer);
@@ -5988,7 +6048,7 @@ function buildMapContinuationMemory(previousMap, memory) {
         evidence: item.evidenceLevel || 'inferred',
     }));
     return '\n\n[Previous map: continuity reference, not unquestionable canon]\n'
-        + JSON.stringify({
+        + wireJson({
             area: previousMap.regionName,
             time: previousMap.timeHint,
             overview: stripLong(previousMap.worldSummary, 250),
